@@ -100,6 +100,7 @@ API: `POST /w/{slug}/tools/{name} {input, approved, preview}`, `POST /w/{slug}/b
 | record_history | RLS | records 변경 전 스냅샷(버전별) → `core.record_restore`로 롤백 |
 | tool_runs | RLS | 모든 쓰기 도구 실행 기록, undo 호출 |
 | flow_runs (0003) | RLS | 자동화 실행: flow_id, rev, trigger, event, status(done/failed/waiting/skipped/rejected), steps(단계별 결과·run_id), waiting(승인 대기 호출), dedupe_key(예약 분 단위 1회) |
+| templates (0004) | RLS(특수) | 읽기: 우리 채널 것 + 공개(삭제 안 된) 것, 쓰기: 우리 채널만. spec + modules + visibility + uses. workspaces.plan(free/pro/academy) 컬럼 추가 |
 | files (0002) | RLS | 업로드 파일 메타(name, mime, size, sha256, key, audience staff/members, deleted_at). 바이트는 `storage.py`(로컬 `STUDIO_FILES_DIR`, 나중에 S3 호환으로 교체) |
 
 ## 모듈 표
@@ -120,6 +121,7 @@ API: `POST /w/{slug}/tools/{name} {input, approved, preview}`, `POST /w/{slug}/b
 | report | ✓ 5단계 | build(실제 기록: 수업·과제·공부 시간·학습지·단원 정답률·복습), comment, publish(irreversible, 공유 토큰), unpublish, delete/list/get(학생·학부모는 공유된 것만) | report.latest | report.built/published |
 | flow | ✓ 6단계 (core) | run(수동), runs, approve(irreversible), reject, recipes, recipe_build | — | — |
 | coach | ✓ 7단계 | note_create/update/delete/list/get(기억 메모, 만료), today(역할별 오늘), suggest_scan, suggestions, suggestion_accept(제안 실행, 되돌리기는 unaccept가 내부 실행들을 역순으로 되돌림), suggestion_dismiss(_many). 설정 wrong_pile/late/report_days/promote_after. 리스너: grade.graded·fix.reviewed → 그 학생 살펴보기 | coach.today, coach.suggestions | coach.suggested/accepted |
+| platform | ✓ 8단계 (core) | template_save(데이터 id 제거)/delete/restore/share/list, project_from_template(모듈 설치+프로젝트 생성 한 묶음, 되돌리기=undo_runs), undo_runs, usage(플랜 한도) | — | template_saved, project_started |
 | class | 보류 | 판서(PDF 위 필기)는 FLOW·PERSONAL AI 뒤로 미룸 (D-014) | | |
 
 `modules/kit.py`의 `crud()`가 records 기반 표준 도구 5종(create/update/delete/list/get)을 만든다. 접근 규칙: 직원(owner/teacher/assistant)은 전부, 학생은 본인 프로필(subject_id)·본인이 만든 것, 학부모는 자녀 것 읽기만. `student_may`: none/own/subject.

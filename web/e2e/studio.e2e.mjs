@@ -74,7 +74,7 @@ assert.deepEqual(await order(), ["다가오는 일정", "학생 명단"]);
 step("edit block props through the schema form");
 await page.locator('[data-blk^="agenda-"]').click();
 await page.getByLabel("title").fill("이번 주 일정");
-await page.getByRole("button", { name: "저장" }).click();
+await page.getByRole("button", { name: "저장", exact: true }).click();
 await page.getByTestId("rev").filter({ hasText: "rev 5" }).waitFor();
 await page.locator(".bview h3", { hasText: "이번 주 일정" }).waitFor();
 

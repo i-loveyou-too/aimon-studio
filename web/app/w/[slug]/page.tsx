@@ -3,6 +3,7 @@ import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
 import AgentBox from "@/components/AgentBox";
 import { BlockView } from "@/components/blocks";
+import TemplatePicker from "@/components/TemplatePicker";
 import TopBar from "@/components/TopBar";
 import Toast, { type ToastMsg } from "@/components/Toast";
 import { get, tool, undo, type ToolOut } from "@/lib/api";
@@ -20,6 +21,8 @@ export default function WorkspacePage({ params }: { params: Promise<{ slug: stri
   const [members, setMembers] = useState<any[]>([]);
   const [students, setStudents] = useState<any[]>([]);
   const [runs, setRuns] = useState<any[]>([]);
+  const [usage, setUsage] = useState<any>(null);
+  const [showTpl, setShowTpl] = useState(false);
   const [toast, setToast] = useState<ToastMsg>(null);
   const [err, setErr] = useState("");
   const staff = ws && ["owner", "teacher"].includes(ws.role);
@@ -34,6 +37,7 @@ export default function WorkspacePage({ params }: { params: Promise<{ slug: stri
       setMembers((await tool(slug, "core.member_list")).output.members);
       if (cat.find((m: any) => m.id === "students")?.installed) setStudents((await tool(slug, "students.roster", { show: "all" })).output.items);
       setRuns((await get<any>(`/w/${slug}/runs?limit=15`)).runs);
+      if (["owner", "teacher"].includes(w.role)) setUsage((await tool(slug, "platform.usage")).output);
     }
   }, [slug]);
   useEffect(() => { load().catch((e) => setErr(e.message)); }, [load]);
@@ -93,7 +97,17 @@ export default function WorkspacePage({ params }: { params: Promise<{ slug: stri
               </span>
             </div>
           ))}
-          {!projects.length && <p className="muted">아직 프로젝트가 없어요.</p>}
+          {!projects.length && <p className="muted">아직 프로젝트가 없어요. 템플릿으로 시작하면 페이지·모듈·자동화가 한 번에 들어가요.</p>}
+          {staff && (
+            <div style={{ marginTop: 10 }}>
+              <button className="btn small" onClick={() => setShowTpl(!showTpl)}>{showTpl ? "템플릿 닫기" : "템플릿으로 시작"}</button>
+              {showTpl && <div style={{ marginTop: 10 }}><TemplatePicker ws={slug} onStarted={(o) => {
+                setShowTpl(false);
+                setToast({ text: o.summary, undo: o.run_id ? async () => { await undo(slug, o.run_id); load(); } : undefined });
+                load();
+              }} /></div>}
+            </div>
+          )}
           {staff && (
             <form className="row" style={{ marginTop: 12 }} onSubmit={(e) => {
               e.preventDefault();
@@ -164,6 +178,21 @@ export default function WorkspacePage({ params }: { params: Promise<{ slug: stri
               <button className="btn" style={{ whiteSpace: "nowrap" }}>초대</button>
             </form>
           </div>
+
+          {usage && <>
+            <h2>사용량 <span className="muted" style={{ fontWeight: 400 }}>{usage.plan_title} 플랜 · {usage.month.slice(0, 7)}</span></h2>
+            <div className="sheet" data-testid="usage">
+              {([["active_students", "활성 학생", "students", "명"], ["ai_runs", "AI 실행", "ai_runs", "회"], ["flow_runs", "자동화 실행", "flow_runs", "회"], ["storage_mb", "저장 공간", "storage_mb", "MB"]] as const).map(([k, label, lim, unit]) => {
+                const v = usage.usage[k], max = usage.limits[lim];
+                return (
+                  <div key={k} className="meter"><span>{label}</span>
+                    <div className={`bar${v > max ? " low" : ""}`}><i style={{ width: `${Math.min(100, (100 * v) / max)}%` }} /></div>
+                    <span className={v > max ? "pen" : "muted"}>{v}/{max}{unit}</span></div>
+                );
+              })}
+              <p className="muted small">활성 학생 = 이번 달 기록이 있는 재원생. 한도를 넘으면 지금은 알려 주기만 해요(결제는 나중에).</p>
+            </div>
+          </>}
 
           <h2>실행 기록</h2>
           <div className="sheet">

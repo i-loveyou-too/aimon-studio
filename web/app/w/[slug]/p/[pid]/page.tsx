@@ -34,6 +34,7 @@ export default function Editor({ params }: { params: Promise<{ slug: string; pid
   const [err, setErr] = useState("");
   const [toast, setToast] = useState<ToastMsg>(null);
   const [confirmPublish, setConfirmPublish] = useState(false);
+  const [saveTpl, setSaveTpl] = useState(false);
   const [rtab, setRtab] = useState<"edit" | "flow">("edit");
   useEffect(() => { if (sel) setRtab("edit"); }, [sel]);
 
@@ -107,6 +108,7 @@ export default function Editor({ params }: { params: Promise<{ slug: string; pid
         <span style={{ flex: 1 }} />
         <button className={`btn small ${mode === "edit" ? "primary" : ""}`} onClick={() => setMode("edit")}>편집</button>
         <button className={`btn small ${mode === "preview" ? "primary" : ""}`} onClick={() => setMode("preview")}>미리보기</button>
+        <button className="btn small" onClick={() => setSaveTpl(true)}>템플릿으로 저장</button>
         <button className="btn small pen" onClick={() => setConfirmPublish(true)}>게시</button>
       </TopBar>
       <div className="editor">
@@ -263,6 +265,30 @@ export default function Editor({ params }: { params: Promise<{ slug: string; pid
         </aside>
       </div>
 
+      {saveTpl && (
+        <div style={{ position: "fixed", inset: 0, background: "rgb(0 0 0 / 35%)", display: "grid", placeItems: "center", zIndex: 40 }}>
+          <form className="sheet col" style={{ width: 400 }} data-testid="save-template" onSubmit={async (e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            try {
+              const o = await tool(slug, "platform.template_save", { project_id: pid, name: f.get("name"), description: f.get("desc") || "",
+                visibility: f.get("pub") ? "public" : "private" });
+              setSaveTpl(false);
+              setToast({ text: o.summary, undo: o.run_id ? async () => { await undo(slug, o.run_id!); } : undefined });
+            } catch (x: any) { setErr(x.message); setSaveTpl(false); }
+          }}>
+            <h2>템플릿으로 저장</h2>
+            <p className="muted small">페이지·블록·자동화 구성만 저장해요. 학생·기록·파일 같은 데이터는 빠져요.</p>
+            <input className="field" name="name" defaultValue={project.name} required />
+            <input className="field" name="desc" placeholder="한 줄 설명" />
+            <label className="row small"><input type="checkbox" name="pub" /> 다른 채널도 쓸 수 있게 공개</label>
+            <div className="row" style={{ justifyContent: "flex-end" }}>
+              <button type="button" className="btn" onClick={() => setSaveTpl(false)}>취소</button>
+              <button className="btn primary">저장</button>
+            </div>
+          </form>
+        </div>
+      )}
       {confirmPublish && (
         <div style={{ position: "fixed", inset: 0, background: "rgb(0 0 0 / 35%)", display: "grid", placeItems: "center", zIndex: 40 }}>
           <div className="sheet" style={{ width: 380 }}>

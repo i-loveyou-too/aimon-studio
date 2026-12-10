@@ -12,6 +12,23 @@ from ..models import Project, SpecVersion, Workspace
 router = APIRouter(prefix="/public", tags=["public"])
 
 
+@router.get("/{ws_slug}")
+def channel_home(ws_slug: str, db: Session = Depends(get_db)):
+    """A channel's front door: its published systems (only those with public pages)."""
+    ws = db.execute(select(Workspace).where(Workspace.slug == ws_slug, Workspace.kind == "channel")).scalar_one_or_none()
+    if ws is None:
+        raise HTTPException(404, "없는 채널이에요.")
+    set_tenant(db, ws.id)
+    out = []
+    for p in db.execute(select(Project).where(Project.workspace_id == ws.id, Project.published_rev.is_not(None),
+                                              Project.archived_at.is_(None)).order_by(Project.created_at)).scalars():
+        v = db.execute(select(SpecVersion).where(SpecVersion.project_id == p.id, SpecVersion.rev == p.published_rev)).scalar_one()
+        pages = [pg["title"] for pg in v.spec.get("pages", []) if pg.get("audience") == "public"]
+        if pages:
+            out.append({"slug": p.slug, "name": p.name, "description": v.spec.get("meta", {}).get("description", ""), "pages": pages})
+    return {"workspace": {"slug": ws.slug, "name": ws.name}, "projects": out}
+
+
 @router.get("/{ws_slug}/{project_slug}")
 def published(ws_slug: str, project_slug: str, db: Session = Depends(get_db)):
     ws = db.execute(select(Workspace).where(Workspace.slug == ws_slug)).scalar_one_or_none()

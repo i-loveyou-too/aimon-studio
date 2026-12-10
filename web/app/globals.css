@@ -168,3 +168,10 @@ ol.today li .tx { flex: 1; }
 ol.today li.urgent .mk { color: var(--pen); font-weight: 700; }
 ol.today li.urgent .tx a, ol.today li.urgent .tx { text-decoration: underline; text-decoration-color: var(--pen); text-underline-offset: 3px; }
 .sugg { border-left: 3px solid var(--pen); padding: 6px 10px; margin-bottom: 8px; background: var(--paper); }
+
+/* PLATFORM */
+.tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.tpl { text-align: left; border: 1px solid var(--line); background: #fff; padding: 10px; cursor: pointer; font: inherit; }
+.tpl:hover { border-color: var(--ink); }
+.tpl.on { border-color: var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+.meter { display: grid; grid-template-columns: 110px 1fr 90px; gap: 8px; align-items: center; font-size: 0.8125rem; margin: 4px 0; }

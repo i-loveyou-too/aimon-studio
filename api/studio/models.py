@@ -60,6 +60,7 @@ class Workspace(Base):
     name: Mapped[str] = mapped_column(String(80), nullable=False)
     kind: Mapped[str] = mapped_column(String(20), nullable=False, default="channel")
     owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("accounts.id"), nullable=False)
+    plan: Mapped[str] = mapped_column(String(20), nullable=False, default="free", server_default="free")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
 
 
@@ -206,3 +207,22 @@ class FlowRun(Base):
     started_by: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("accounts.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     finished_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+
+class Template(Base):
+    """A reusable system: a project spec without the channel's data, plus the modules it needs.
+    visibility private = this channel only; public = every channel can start from it (read-only for them)."""
+
+    __tablename__ = "templates"
+    id: Mapped[uuid.UUID] = mapped_column(UUIDPK, primary_key=True, default=new_id)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    description: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    visibility: Mapped[str] = mapped_column(String(20), nullable=False, default="private")
+    spec: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    modules: Mapped[list[Any]] = mapped_column(JSONB, nullable=False, default=list)
+    source_project_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUIDPK)
+    created_by: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("accounts.id"))
+    uses: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
