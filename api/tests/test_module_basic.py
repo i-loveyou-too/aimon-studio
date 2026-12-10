@@ -136,3 +136,19 @@ def test_blocks_in_spec_validated_against_installed_modules(room, make_user):
     w2 = u.channel()
     p2 = u.out(w2, "core.project_create", {"slug": "s2", "name": "x"})["output"]
     assert u.tool(w2, "core.spec_patch", {"project_id": p2["id"], "base_rev": 1, "ops": ops}, ok=False).status_code == 422
+
+
+def test_spec_view_by_role(room):
+    t, w = room.t, room.w
+    p = t.out(w, "core.project_create", {"slug": "sys", "name": "상승수학"})["output"]
+    t.out(w, "core.spec_patch", {"project_id": p["id"], "base_rev": 1, "ops": [
+        {"op": "add", "path": "/pages/-", "value": {"id": "stu", "title": "내 공부", "path": "/me", "audience": "student"}},
+        {"op": "add", "path": "/pages/-", "value": {"id": "par", "title": "자녀", "path": "/parent", "audience": "parent"}}]})
+    assert room.s.tool(w, "core.spec_view", {"project_id": p["id"]}, ok=False).status_code == 404  # not published yet
+    assert len(t.out(w, "core.spec_view", {"project_id": p["id"]})["output"]["spec"]["pages"]) == 3
+    t.out(w, "core.spec_publish", {"project_id": p["id"]}, approved=True)
+    assert [x["id"] for x in room.s.out(w, "core.spec_view", {"project_id": p["id"]})["output"]["spec"]["pages"]] == ["stu"]
+    assert [x["id"] for x in room.p.out(w, "core.spec_view", {"project_id": p["id"]})["output"]["spec"]["pages"]] == ["par"]
+    # edits after publishing are not visible to students until published again
+    t.out(w, "core.spec_patch", {"project_id": p["id"], "base_rev": 2, "ops": [{"op": "replace", "path": "/pages/1/title", "value": "바뀜"}]})
+    assert room.s.out(w, "core.spec_view", {"project_id": p["id"]})["output"]["spec"]["pages"][0]["title"] == "내 공부"

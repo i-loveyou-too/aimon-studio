@@ -104,9 +104,21 @@ API: `POST /w/{slug}/tools/{name} {input, approved, preview}`, `POST /w/{slug}/b
 
 | 모듈 | 상태 | 도구 | 블록 | 이벤트 |
 |---|---|---|---|---|
+| students | ✓ 3단계 | student_create/update/delete/list/get, set_status, link_account, me, roster | students.roster(강사), students.me_card(학생·학부모) | student_created/updated/deleted, status_changed |
+| calendar | ✓ 3단계 | event_create/update/delete/list/get, event_move, range, dday | calendar.month, calendar.agenda, calendar.dday(공개 가능) | event_created/updated/deleted, event_moved |
+| checklist | ✓ 3단계 | list_create/update/delete/list/get, item_add, item_check, item_remove, open | checklist.today | list_*, item_checked, list_completed |
+| memo | ✓ 3단계 | memo_create/update/delete/list/get, board (강사 메모는 share_with_student 전까지 학생 비공개) | memo.board | memo_* |
+| timer | ✓ 3단계 | start, stop, session_discard, summary (설정: daily_goal_minutes, max_session_hours) | timer.study, timer.week | started, stopped |
 | core | ✓ 1단계 | workspace_get/rename, member_list/add/remove/restore, module_catalog/install/uninstall/configure, project_list/create/archive/unarchive, spec_get/history/validate/patch/restore/publish/unpublish, record_restore | — | — |
 
-(BASIC·EDUCATION 모듈은 구현되면 이 표에 추가한다.)
+`modules/kit.py`의 `crud()`가 records 기반 표준 도구 5종(create/update/delete/list/get)을 만든다. 접근 규칙: 직원(owner/teacher/assistant)은 전부, 학생은 본인 프로필(subject_id)·본인이 만든 것, 학부모는 자녀 것 읽기만. `student_may`: none/own/subject.
+
+## 웹 (web/)
+
+- Next.js 16 App Router, 클라이언트 컴포넌트. 브라우저는 같은 출처 `/api/*`로 호출 → `next.config.mjs` rewrite → API(:8000). 세션은 httpOnly 쿠키.
+- 화면: `/login`, `/`(내 공간·채널 만들기), `/w/{slug}`(프로젝트·모듈 켜기·학생·구성원·실행 기록/되돌리기), `/w/{slug}/p/{id}`(편집기), `/w/{slug}/p/{id}/view`(역할별 화면, `core.spec_view`), `/c/{ws}/{project}`(공개 페이지).
+- 편집기: 팔레트(레지스트리 블록 중 페이지 audience에 맞고 켜진 모듈) → 드래그/클릭 → `lib/patch.ts`가 JSON Patch 생성 → `core.spec_patch(base_rev)`. 블록 props 폼은 레지스트리의 props JSON Schema로 자동 생성(`SchemaForm`). 토스트 되돌리기 = `/runs/{id}/undo`. 이력에서 "이 버전으로" = `core.spec_restore`. 게시는 확인 대화상자 후 `approved=true`.
+- 블록 렌더러(`components/blocks.tsx`)는 블록의 data_tool(read 도구)로 데이터를 읽고, 체크·타이머·메모 추가 같은 동작도 실제 도구를 호출한다. 편집기·미리보기·역할별 화면·공개 페이지가 같은 렌더러(`SiteView`)를 쓴다.
 
 ## 에이전트 설계 (4단계 예정, 요약)
 

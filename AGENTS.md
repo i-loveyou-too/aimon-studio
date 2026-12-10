@@ -43,6 +43,11 @@ python3 -m venv .venv && .venv/bin/pip install -r api/requirements.txt
 cd api && ../.venv/bin/alembic upgrade head          # 마이그레이션
 ../.venv/bin/pytest                                   # 테스트 (studio_test DB를 매번 초기화)
 ../.venv/bin/uvicorn studio.main:app --reload --port 8000
+
+# 웹 (다른 터미널)
+cd web && npm install && npm run build && npm start   # :3000, /api/* → :8000 프록시 (STUDIO_API_URL)
+# e2e (API·웹 실행 중일 때). playwright는 전역 설치본 사용
+NODE_PATH=$(npm root -g) node e2e/studio.e2e.mjs      # 스크린샷: SHOTS=/tmp
 ```
 
 환경 변수: `STUDIO_DATABASE_URL`(기본 `postgresql+psycopg://studio:studio@localhost:5432/studio`), `STUDIO_ENV`.

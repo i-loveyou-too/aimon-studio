@@ -344,6 +344,21 @@ def spec_get(ctx: ToolContext, d: SpecGetIn) -> ToolResult:
     return ToolResult({"project": project_out(p), "rev": v.rev, "spec": v.spec})
 
 
+@tool("core.spec_view", "내 화면", "Pages the caller may see: staff get the current rev (all pages); students/parents "
+      "get the published rev, only their own audience + public pages, never flows.", ProjectIn, "read", ALL)
+def spec_view(ctx: ToolContext, d: ProjectIn) -> ToolResult:
+    p = _project(ctx, d.project_id)
+    staff = ctx.role in ("owner", "teacher", "assistant")
+    rev = p.current_rev if staff else p.published_rev
+    if rev is None or (p.archived_at is not None and not staff):
+        raise ToolError("아직 게시되지 않았어요.", code="not_published", status=404)
+    spec = dict(_version(ctx, p, rev).spec)
+    if not staff:
+        spec["pages"] = [pg for pg in spec["pages"] if pg["audience"] in (ctx.role, "public")]
+        spec["flows"] = []
+    return ToolResult({"project": project_out(p), "rev": rev, "spec": spec, "role": ctx.role})
+
+
 @tool("core.spec_history", "변경 이력", "Every revision with who/what/why.", ProjectIn, "read", STAFF_ASSIST)
 def spec_history(ctx: ToolContext, d: ProjectIn) -> ToolResult:
     p = _project(ctx, d.project_id)
@@ -454,6 +469,6 @@ core = registry.register(Module(
     tools=[workspace_get, workspace_rename, member_list, member_add, member_remove, member_restore,
            module_catalog, module_install, module_uninstall, module_configure,
            project_list, project_create, project_archive, project_unarchive,
-           spec_get, spec_history, spec_validate, spec_patch, spec_restore, spec_publish, spec_unpublish,
+           spec_get, spec_view, spec_history, spec_validate, spec_patch, spec_restore, spec_publish, spec_unpublish,
            record_restore],
 ))
