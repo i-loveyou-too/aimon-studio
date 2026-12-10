@@ -184,3 +184,25 @@ class StoredFile(Base):
     created_by: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("accounts.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+
+class FlowRun(Base):
+    """One run of an automation (spec.flows[*]): what started it, each step's result, and approval waits."""
+
+    __tablename__ = "flow_runs"
+    __table_args__ = (UniqueConstraint("workspace_id", "dedupe_key", name="uq_flow_runs_dedupe"),)
+    id: Mapped[uuid.UUID] = mapped_column(UUIDPK, primary_key=True, default=new_id)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    flow_id: Mapped[str] = mapped_column(String(60), nullable=False)
+    flow_name: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    rev: Mapped[int] = mapped_column(Integer, nullable=False)
+    trigger: Mapped[str] = mapped_column(String(20), nullable=False)  # manual|schedule|event
+    event: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)  # done|failed|waiting|skipped|rejected
+    steps: Mapped[list[Any]] = mapped_column(JSONB, nullable=False, default=list)
+    waiting: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)  # {"index": i, "calls": [...], "scope": {...}}
+    dedupe_key: Mapped[Optional[str]] = mapped_column(String(120))
+    started_by: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("accounts.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    finished_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))

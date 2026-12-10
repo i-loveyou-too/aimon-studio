@@ -87,3 +87,18 @@ def test_rls_covers_files(make_user):
         set_tenant(db, uuid.UUID(ids_b[wb]))
         assert db.execute(text("select count(*) from files where id = :i"), {"i": fid}).scalar() == 0
     assert b.get(f"/w/{wb}/files/{fid}").status_code == 404
+
+
+def test_rls_covers_flow_runs(make_user):
+    from studio.models import FlowRun
+
+    a, b = make_user("A"), make_user("B")
+    wa, wb = a.channel(), b.channel()
+    p = a.out(wa, "core.project_create", {"slug": "mm", "name": "m"})["output"]
+    a.out(wa, "core.spec_patch", {"project_id": p["id"], "base_rev": 1, "ops": [{"op": "add", "path": "/flows/-", "value": {
+        "id": "f", "name": "f", "trigger": {"kind": "manual"}, "steps": []}}]})
+    a.out(wa, "flow.run", {"project_id": p["id"], "flow_id": "f"})
+    assert len(a.out(wa, "flow.runs")["output"]["runs"]) == 1
+    assert b.out(wb, "flow.runs")["output"]["runs"] == []
+    with SessionLocal() as db:
+        assert db.execute(select(FlowRun)).all() == []

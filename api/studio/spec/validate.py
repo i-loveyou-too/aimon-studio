@@ -65,7 +65,21 @@ def validate_spec(raw: Dict[str, Any], installed: Set[str]) -> Dict[str, Any]:
             problems.append(f"flows/{f.id}: 없는 이벤트 {f.trigger.event}")
         elif f.trigger.kind == "event" and f.trigger.event.split(".")[0] not in used:
             problems.append(f"flows/{f.id}: {f.trigger.event.split('.')[0]} 모듈이 modules에 없음")
+        if f.trigger.kind == "schedule":
+            from ..flow.cron import CronError, parse as parse_cron
+
+            try:
+                parse_cron(f.trigger.cron or "")
+            except CronError as e:
+                problems.append(f"flows/{f.id}: 예약 시간(cron)이 올바르지 않음 — {e}")
         for st in f.steps:
+            if st.when:
+                from ..flow.expr import ExprError, _tokens
+
+                try:
+                    _tokens(st.when)
+                except ExprError as e:
+                    problems.append(f"flows/{f.id}/{st.id}: 조건 — {e}")
             t = registry.tools.get(st.tool)
             if t is None:
                 problems.append(f"flows/{f.id}/{st.id}: 없는 도구 {st.tool}")

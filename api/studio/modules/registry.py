@@ -34,6 +34,7 @@ class ToolContext:
     dry_run: bool = False  # preview: everything is rolled back; tools with outside effects must skip them
     run_id: Optional[UUID] = None
     events: List[Dict[str, Any]] = field(default_factory=list)  # emitted by tools, consumed by FLOW
+    flow_depth: int = 0  # >0 inside an automation; events stop starting flows past MAX_DEPTH
 
     def emit(self, name: str, **payload: Any) -> None:
         self.events.append({"event": name, "payload": payload})

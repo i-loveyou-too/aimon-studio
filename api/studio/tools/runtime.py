@@ -145,6 +145,11 @@ def execute(ctx: ToolContext, calls: List[Call], *, approved: bool = False, note
         raise
     finally:
         ctx.run_id = None
+    evs = [e for o in out for e in o.events]
+    if evs:
+        from ..flow.engine import dispatch
+
+        dispatch(ctx, evs)  # automations listening to these events (never raises)
     return out
 
 
