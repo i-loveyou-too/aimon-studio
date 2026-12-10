@@ -42,7 +42,8 @@ def err(e: ToolError) -> JSONResponse:
 
 def _out(o: rt.Outcome) -> Dict[str, Any]:
     return {"tool": o.tool, "output": o.output, "summary": o.summary, "risk": o.risk,
-            "run_id": str(o.run_id) if o.run_id else None, "undoable": bool(o.undo)}
+            "run_id": str(o.run_id) if o.run_id else None, "undoable": bool(o.undo),
+            "events": o.events}
 
 
 def _do(ctx: ToolContext, calls: List[rt.Call], approved: bool, preview: bool, note: str = ""):

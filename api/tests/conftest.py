@@ -76,3 +76,29 @@ class User:
 @pytest.fixture()
 def make_user(client):
     return lambda name="강사": User(client, name)
+
+
+class Classroom:
+    """A channel with BASIC modules on, one teacher, two students (one with a login) and a parent."""
+
+    def __init__(self, make_user):
+        self.t = make_user("림쌤")
+        self.w = self.t.channel()
+        for m in ("students", "calendar", "checklist", "memo", "timer"):
+            self.t.out(self.w, "core.module_install", {"module_id": m})
+        self.s = make_user("윤지")
+        self.p = make_user("윤지엄마")
+        self.s2 = make_user("주리")
+        self.t.out(self.w, "core.member_add", {"email": self.s.email, "role": "student"})
+        self.t.out(self.w, "core.member_add", {"email": self.p.email, "role": "parent"})
+        self.t.out(self.w, "core.member_add", {"email": self.s2.email, "role": "student"})
+        self.yj = self.t.out(self.w, "students.student_create", {"name": "정윤지", "grade": "고2", "note": "내신 기간"})["output"]
+        self.jr = self.t.out(self.w, "students.student_create", {"name": "김주리", "grade": "고2"})["output"]
+        self.t.out(self.w, "students.link_account", {"id": self.yj["id"], "account_id": self.s.id, "as": "student"})
+        self.t.out(self.w, "students.link_account", {"id": self.yj["id"], "account_id": self.p.id, "as": "parent"})
+        self.t.out(self.w, "students.link_account", {"id": self.jr["id"], "account_id": self.s2.id, "as": "student"})
+
+
+@pytest.fixture()
+def room(make_user):
+    return Classroom(make_user)

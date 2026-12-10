@@ -58,6 +58,7 @@ class Outcome:
     run_id: Optional[UUID]
     undo: Optional[Dict[str, Any]]
     risk: str
+    events: List[Dict[str, Any]] = field(default_factory=list)
 
 
 def _check(t: Tool, ctx: ToolContext, raw: Dict[str, Any]):
@@ -65,6 +66,15 @@ def _check(t: Tool, ctx: ToolContext, raw: Dict[str, Any]):
         raise Forbidden(t.name, ctx.role)
     if ctx.via == "flow" and not t.flow:
         raise ToolError(f"'{t.name}'은(는) 자동화에서 쓸 수 없어요.", code="not_flow_tool", status=403)
+    mod = registry.modules.get(t.module)
+    if mod is not None and not mod.core:
+        from ..models import ModuleInstall
+        from sqlalchemy import select
+
+        on = ctx.db.execute(select(ModuleInstall.enabled).where(ModuleInstall.workspace_id == ctx.workspace_id,
+                                                                ModuleInstall.module_id == t.module)).scalar()
+        if not on:
+            raise ToolError(f"'{mod.title}' 모듈이 꺼져 있어요. 먼저 켜 주세요.", code="module_off", status=409)
     try:
         return t.input.model_validate(raw or {})
     except ValidationError as e:
@@ -86,16 +96,19 @@ def preview(ctx: ToolContext, calls: List[Call]) -> List[Outcome]:
     db: Session = ctx.db
     out: List[Outcome] = []
     ctx.dry_run = True
+    mark = len(ctx.events)
     sp = db.begin_nested()
     try:
         for c in calls:
             t = registry.tool(c.tool)
             data = _check(t, ctx, c.input)
+            n = len(ctx.events)
             res = _run_one(t, ctx, data)
-            out.append(Outcome(t.name, res.output, res.summary, None, res.undo, t.risk))
+            out.append(Outcome(t.name, res.output, res.summary, None, res.undo, t.risk, ctx.events[n:]))
     finally:
         sp.rollback()
         ctx.dry_run = False
+        del ctx.events[mark:]
     return out
 
 
@@ -109,25 +122,25 @@ def execute(ctx: ToolContext, calls: List[Call], *, approved: bool = False, note
             raise NeedsApproval(t.name)
 
     out: List[Outcome] = []
+    mark = len(ctx.events)
     sp = db.begin_nested()
     try:
         for t, c in zip(tools, calls):
             data = _check(t, ctx, c.input)
             ctx.run_id = uuid4()
+            n = len(ctx.events)
             res = _run_one(t, ctx, data)
             if t.risk != "read":
                 db.add(ToolRun(id=ctx.run_id, workspace_id=ctx.workspace_id, actor_id=ctx.actor_id, via=ctx.via,
                                tool=t.name, input=data.model_dump(mode="json"), output=res.output, status="done",
                                undo=res.undo, note=note[:300]))
-            out.append(Outcome(t.name, res.output, res.summary, ctx.run_id if t.risk != "read" else None, res.undo, t.risk))
+            out.append(Outcome(t.name, res.output, res.summary, ctx.run_id if t.risk != "read" else None, res.undo, t.risk,
+                               ctx.events[n:]))
         db.flush()
         sp.commit()
-    except ToolError as e:
+    except Exception as e:  # ToolError or unexpected: roll back everything, keep a failure record
         sp.rollback()
-        _log_failure(ctx, calls, e)
-        raise
-    except Exception as e:  # unexpected: still roll back and record
-        sp.rollback()
+        del ctx.events[mark:]
         _log_failure(ctx, calls, e)
         raise
     finally:

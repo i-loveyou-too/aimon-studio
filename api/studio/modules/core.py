@@ -438,8 +438,11 @@ def record_restore(ctx: ToolContext, d: RecordRestoreIn) -> ToolResult:
     r0 = ctx.db.get(Record, d.record_id)
     if r0 is None or r0.workspace_id != ctx.workspace_id:
         raise ToolError("항목을 찾을 수 없어요.", code="not_found", status=404)
-    if ctx.role == "student" and r0.created_by != ctx.actor_id:
-        raise ToolError("본인 항목만 되돌릴 수 있어요.", code="forbidden", status=403)
+    if ctx.role == "student":
+        from .kit import my_student_ids
+
+        if r0.created_by != ctx.actor_id and (r0.subject_id is None or r0.subject_id not in my_student_ids(ctx)):
+            raise ToolError("본인 항목만 되돌릴 수 있어요.", code="forbidden", status=403)
     before = r0.version
     r = records.restore(ctx, d.record_id, d.version)
     return ToolResult(records.out(r), f"{d.version}번째 상태로 되돌려요.",

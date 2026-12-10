@@ -1,3 +1,4 @@
 """Importing this package registers every module, in dependency order."""
 
 from . import core  # noqa: F401
+from . import basic  # noqa: F401  students, calendar, checklist, memo, timer
