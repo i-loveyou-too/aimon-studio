@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
 import AgentBox from "@/components/AgentBox";
+import { BlockView } from "@/components/blocks";
 import TopBar from "@/components/TopBar";
 import Toast, { type ToastMsg } from "@/components/Toast";
 import { get, tool, undo, type ToolOut } from "@/lib/api";
@@ -55,6 +56,21 @@ export default function WorkspacePage({ params }: { params: Promise<{ slug: stri
         <div className="spread"><h1>{ws.name}</h1><span className="tag">{ROLE[ws.role]}</span></div>
         {err && <p className="err">{err}</p>}
         {["owner", "teacher", "assistant", "student"].includes(ws.role) && <AgentBox ws={slug} onDone={load} />}
+
+        {staff && mods.some((m) => m.id === "bank" && m.installed) && (
+          <div className="sheet spread"><span><b>교육</b> <span className="muted">문제은행 → 학습지 PDF → 풀이·자동 채점 → 오답 복습 → 리포트</span></span>
+            <Link className="btn primary" href={`/w/${slug}/edu`}>열기</Link></div>
+        )}
+        {staff && !mods.some((m) => m.id === "bank" && m.installed) && (
+          <p className="muted">교육 기능(문제은행·학습지·채점·리포트)은 아래 모듈에서 켜거나 <Link href={`/w/${slug}/edu`}>교육 화면</Link>에서 한 번에 켤 수 있어요.</p>
+        )}
+        {!staff && ws.role !== "assistant" && (
+          <div className="view-section two">
+            {([["solve", "solve.todo"], ["fix", "fix.today"], ["report", "report.latest"]] as const)
+              .filter(([m]) => mods.some((x) => x.id === m && x.installed))
+              .map(([, t]) => <BlockView key={t} block={{ id: t, type: t, props: {} } as any} ctx={{ ws: slug, role: ws.role }} onChanged={load} />)}
+          </div>
+        )}
 
         <h2>프로젝트</h2>
         <div className="sheet">

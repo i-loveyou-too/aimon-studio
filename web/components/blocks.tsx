@@ -218,6 +218,102 @@ function Week({ block, ctx }: R) {
   );
 }
 
+// ---------------------------------------------------------------- EDUCATION blocks
+
+function BankStats({ block, ctx }: R) {
+  const { data, err } = useData<any>(ctx, "bank.stats", {}, []);
+  return (
+    <Frame title={block.props.title ?? "문제은행"} err={err}>
+      {data && <>
+        <p><b>{data.total}</b>문항 {data.unverified ? <span className="pen small">· 정답 확인 필요 {data.unverified}</span> : <span className="check small">✓ 정답 모두 확인</span>}</p>
+        <ul className="plain">{data.units.slice(0, 8).map((u: any) => <li key={u.unit} className="spread"><span>{u.unit}</span><span className="muted">{u.count}</span></li>)}</ul>
+        {ctx.ws && <a className="small" href={`/w/${ctx.ws}/edu`}>문제은행 열기 →</a>}
+      </>}
+    </Frame>
+  );
+}
+
+const Score = ({ a }: { a: any }) => a.status === "graded"
+  ? <span className="pen">{a.score != null ? `${a.score}/${a.total}점` : "채점 끝"}{a.wrong_count ? ` · ✗${a.wrong_count}` : ""}</span>
+  : a.status === "submitted" ? <span className="muted">채점 중</span> : <span className="muted">{a.due ? `~${a.due.slice(5).replace("-", "/")}` : "미제출"}</span>;
+
+function SolveTodo({ block, ctx }: R) {
+  const { data, err } = useData<any>(ctx, "solve.list", {}, []);
+  const rows = (data?.items || []).slice(0, 8);
+  return (
+    <Frame title={block.props.title ?? "풀 과제"} err={err}>
+      <ul className="plain">
+        {rows.map((a: any) => (
+          <li key={a.id} className="spread">
+            <a href={`/w/${ctx.ws}/solve/${a.id}`}>{a.status === "assigned" ? "○" : <span className="check">✓</span>} {a.title}</a>
+            <Score a={a} />
+          </li>
+        ))}
+        {data && !rows.length && <li className="muted">내준 과제가 없어요.</li>}
+      </ul>
+    </Frame>
+  );
+}
+
+function SolveRecent({ block, ctx }: R) {
+  const { data, err } = useData<any>(ctx, "solve.list", {}, []);
+  const rows = (data?.items || []).filter((a: any) => a.status !== "assigned")
+    .sort((a: any, b: any) => (b.submitted_at || "").localeCompare(a.submitted_at || "")).slice(0, 8);
+  return (
+    <Frame title={block.props.title ?? "최근 제출"} err={err}>
+      <ul className="plain">
+        {rows.map((a: any) => (
+          <li key={a.id} className="spread"><a href={`/w/${ctx.ws}/solve/${a.id}`}>{a.title}</a><Score a={a} /></li>
+        ))}
+        {data && !rows.length && <li className="muted">아직 제출이 없어요.</li>}
+      </ul>
+    </Frame>
+  );
+}
+
+function FixToday({ block, ctx, onChanged }: R) {
+  const { data, err, reload } = useData<any>(ctx, "fix.due", {}, []);
+  const [msg, setMsg] = useState("");
+  const answer = async (id: string, v: string) => {
+    try { const o = await tool(ctx.ws!, "fix.result", { id, answer: v }); setMsg(o.summary); reload(); onChanged?.(); }
+    catch (e: any) { setMsg(e.message); }
+  };
+  return (
+    <Frame title={block.props.title ?? "오늘 복습"} err={err}>
+      {data && !data.count && <p className="muted"><span className="check">✓</span> 오늘 복습할 문제가 없어요.</p>}
+      {(data?.items || []).slice(0, 6).map((r: any) => (
+        <div key={r.id} className="fix-row">
+          <p className="small muted">{r.item?.source} {r.item?.no ? `${r.item.no}번` : ""} · {r.item?.unit} · {r.step + 1}회차</p>
+          {r.item?.file_id && <img className="qimg" src={`/api/w/${ctx.ws}/files/${r.item.file_id}`} alt="문항" />}
+          {ctx.role === "student" && (r.item?.form === "choice"
+            ? <div className="row">{Array.from({ length: r.item.choices || 5 }, (_, i) => <button key={i} className="btn small" onClick={() => answer(r.id, String(i + 1))}>{"①②③④⑤⑥⑦⑧⑨⑩"[i]}</button>)}</div>
+            : <form className="row" onSubmit={(e) => { e.preventDefault(); answer(r.id, String(new FormData(e.currentTarget).get("a") || "")); }}>
+                <input className="field" name="a" placeholder="답" style={{ width: 120 }} /><button className="btn small">확인</button></form>)}
+        </div>
+      ))}
+      {msg && <p className="pen small">{msg}</p>}
+    </Frame>
+  );
+}
+
+function ReportLatest({ block, ctx }: R) {
+  const { data, err } = useData<any>(ctx, "report.report_list", {}, []);
+  const rows = [...(data?.items || [])].sort((a: any, b: any) => b.end.localeCompare(a.end)).slice(0, 5);
+  return (
+    <Frame title={block.props.title ?? "최근 리포트"} err={err}>
+      <ul className="plain">
+        {rows.map((r: any) => (
+          <li key={r.id} className="spread">
+            <a href={`/w/${ctx.ws}/report/${r.id}`}>{r.start.slice(5).replace("-", "/")}~{r.end.slice(5).replace("-", "/")} 리포트</a>
+            {r.published_at ? <span className="check small">✓ 공유됨</span> : <span className="muted small">작성 중</span>}
+          </li>
+        ))}
+        {data && !rows.length && <li className="muted">아직 리포트가 없어요.</li>}
+      </ul>
+    </Frame>
+  );
+}
+
 const RENDER: Record<string, (r: R) => React.ReactElement> = {
   "students.roster": Roster,
   "students.me_card": MeCard,
@@ -228,6 +324,11 @@ const RENDER: Record<string, (r: R) => React.ReactElement> = {
   "memo.board": Memos,
   "timer.study": StudyTimer,
   "timer.week": Week,
+  "bank.stats": BankStats,
+  "solve.todo": SolveTodo,
+  "solve.recent": SolveRecent,
+  "fix.today": FixToday,
+  "report.latest": ReportLatest,
 };
 
 export function BlockView(r: R) {

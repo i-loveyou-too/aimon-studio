@@ -128,3 +128,27 @@ label.lbl { display: flex; flex-direction: column; gap: 4px; font-size: 0.8125re
 .week > div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 0.7rem; color: var(--muted); }
 .week > div > i { width: 100%; background: var(--ink); display: block; }
 .big-time { font-size: 2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* EDUCATION */
+ul.plain { list-style: none; padding: 0; margin: 6px 0; }
+ul.plain li { padding: 4px 0; border-bottom: 1px dotted var(--line); }
+.qimg { max-width: 100%; display: block; border: 1px solid var(--soft); margin: 6px 0; background: #fff; }
+.fix-row { padding: 8px 0; border-bottom: 1px dotted var(--line); }
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); }
+.tabs button { border: 1px solid transparent; border-bottom: none; background: none; padding: 7px 14px; cursor: pointer; }
+.tabs button.on { border-color: var(--line); background: #fff; margin-bottom: -1px; font-weight: 700; }
+table.tbl { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+table.tbl th { text-align: left; font-weight: 500; color: var(--muted); border-bottom: 1px solid var(--line); padding: 6px 4px; }
+table.tbl td { border-bottom: 1px dotted var(--line); padding: 6px 4px; vertical-align: middle; }
+.q { position: relative; border-bottom: 1px solid var(--line); padding: 14px 0 14px 44px; }
+.q .no { position: absolute; left: 4px; top: 14px; font-weight: 700; font-size: 1.05rem; }
+.q .mark { position: absolute; left: -6px; top: 2px; font-size: 2.4rem; line-height: 1; color: var(--pen); font-family: "Nanum Pen Script", cursive; pointer-events: none; transform: rotate(-8deg); }
+.q .mark.o { width: 44px; height: 44px; border: 3px solid var(--pen); border-radius: 50% 46% 52% 48%; left: -8px; top: 6px; transform: rotate(-6deg); }
+.choice { display: inline-flex; width: 34px; height: 34px; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; background: #fff; font-size: 1rem; }
+.choice.on { border: 2px solid var(--ink); font-weight: 700; }
+.choice.ans { box-shadow: 0 0 0 3px var(--hl); }
+.scorebig { font-size: 2.2rem; color: var(--pen); font-family: "Nanum Pen Script", cursive; transform: rotate(-4deg); display: inline-block; }
+.bar { height: 8px; background: var(--soft); position: relative; }
+.bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ink); }
+.bar.low i { background: var(--pen); }
+@media print { .topbar, .noprint { display: none !important; } .wrap { padding: 0; } }

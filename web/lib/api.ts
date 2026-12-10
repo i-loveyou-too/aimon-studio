@@ -45,3 +45,15 @@ export async function batch(ws: string, calls: { tool: string; input: object }[]
 }
 
 export const undo = (ws: string, runId: string) => post<ToolOut>(`/w/${ws}/runs/${runId}/undo`);
+
+export async function upload(ws: string, file: File, audience: "staff" | "members" = "staff") {
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("audience", audience);
+  const r = await fetch(`/api/w/${ws}/files`, { method: "POST", body: fd, credentials: "include" });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new ApiError(r.status, String(r.status), body?.error?.message || body?.detail || "파일을 올리지 못했어요.");
+  return body as { id: string; name: string; mime: string; size: number };
+}
+
+export const fileUrl = (ws: string, id: string) => `/api/w/${ws}/files/${id}`;
