@@ -78,12 +78,17 @@ export default function WorkspacePage({ params }: { params: Promise<{ slug: stri
           <div className="sheet spread"><span><b>교육</b> <span className="muted">문제은행 → 학습지 PDF → 풀이·자동 채점 → 오답 복습 → 리포트</span></span>
             <Link className="btn primary" href={`/w/${slug}/edu`}>열기</Link></div>
         )}
+        {["owner", "teacher", "assistant"].includes(ws.role) && mods.some((m) => m.id === "class" && m.installed) && (
+          <div className="sheet spread"><span><b>수업(CLASS)</b> <span className="muted">PDF·사진 자료 위에 판서 → 판서본 PDF → 학생 공개</span></span>
+            <Link className="btn primary" href={`/w/${slug}/class`}>열기</Link></div>
+        )}
         {staff && !mods.some((m) => m.id === "bank" && m.installed) && (
           <p className="muted">교육 기능(문제은행·학습지·채점·리포트)은 아래 모듈에서 켜거나 <Link href={`/w/${slug}/edu`}>교육 화면</Link>에서 한 번에 켤 수 있어요.</p>
         )}
         {!staff && ws.role !== "assistant" && (
           <div className="view-section two">
-            {([["solve", "solve.todo"], ["fix", "fix.today"], ["report", "report.latest"]] as const)
+            {([["solve", "solve.todo"], ["fix", "fix.today"], ["report", "report.latest"], ["class", "class.recent"]] as const)
+              .filter(([m]) => m !== "class" || ws.role === "student")
               .filter(([m]) => mods.some((x) => x.id === m && x.installed))
               .map(([, t]) => <BlockView key={t} block={{ id: t, type: t, props: {} } as any} ctx={{ ws: slug, role: ws.role }} onChanged={load} />)}
           </div>

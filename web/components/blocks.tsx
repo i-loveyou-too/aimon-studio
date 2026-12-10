@@ -314,6 +314,25 @@ function ReportLatest({ block, ctx }: R) {
   );
 }
 
+function ClassRecent({ block, ctx }: R) {
+  const { data, err } = useData<any>(ctx, "class.lesson_list", { limit: block.props.limit ?? 6 }, [block.props.limit]);
+  const rows = data?.items || [];
+  return (
+    <Frame title={block.props.title ?? "수업 자료실"} err={err}>
+      <ul className="plain">
+        {rows.map((l: any) => (
+          <li key={l.id} className="spread">
+            <a href={`/w/${ctx.ws}/class/${l.id}`}>{l.date.slice(5).replace("-", "/")} {l.title}</a>
+            <span className="muted small">자료 {l.files.length}{l.strokes ? ` · 판서 ✓` : ""}</span>
+          </li>
+        ))}
+        {data && !rows.length && <li className="muted">아직 공개된 수업이 없어요.</li>}
+      </ul>
+      <a className="small" href={`/w/${ctx.ws}/class`}>전체 보기 →</a>
+    </Frame>
+  );
+}
+
 // ---------------------------------------------------------------- PERSONAL AI blocks
 
 const MARK: Record<string, string> = { assignment: "□", event: "◷", review: "✗", checklist: "□", study: "◔", grade: "✎", late: "!", report: "▤", suggestion: "?" };
@@ -397,6 +416,7 @@ const RENDER: Record<string, (r: R) => React.ReactElement> = {
   "solve.recent": SolveRecent,
   "fix.today": FixToday,
   "report.latest": ReportLatest,
+  "class.recent": ClassRecent,
   "coach.today": CoachToday,
   "coach.suggestions": CoachSuggestions,
 };

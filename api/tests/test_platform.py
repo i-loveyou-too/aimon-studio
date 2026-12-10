@@ -21,7 +21,7 @@ def test_start_from_builtin_installs_modules_and_undoes_as_one(make_user):
     math = next(x for x in lst if x["key"] == "math-class")
     assert math["builtin"] and {"teacher", "student", "parent"} == {p["audience"] for p in math["pages"]}
     st = t.out(w, "platform.project_from_template", {"key": "math-class", "slug": "g2", "name": "고2 관리반"})
-    assert len(st["output"]["installed"]) == 12 and st["undoable"]
+    assert len(st["output"]["installed"]) == 13 and st["undoable"]
     pid = st["output"]["project"]["id"]
     spec = t.out(w, "core.spec_get", {"project_id": pid})["output"]["spec"]
     assert spec["meta"]["title"] == "고2 관리반" and len(spec["pages"]) == 3

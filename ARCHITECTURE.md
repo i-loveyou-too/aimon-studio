@@ -119,6 +119,7 @@ API: `POST /w/{slug}/tools/{name} {input, approved, preview}`, `POST /w/{slug}/b
 | solve | ✓ 5단계 | assign, unassign, list, get(채점 전 정답·해설 숨김), submit(임시 저장/제출→자동 채점→verify) | solve.todo(학생·학부모), solve.recent(강사) | solve.assigned/submitted |
 | fix | ✓ 5단계 | schedule, cancel, due, result(답으로 자동 확인 또는 맞음/틀림), make_paper(PATCH 학습지+내주기), unmake_paper. 설정 review_days [1,3,7], auto_schedule | fix.today | fix.scheduled/reviewed |
 | report | ✓ 5단계 | build(실제 기록: 수업·과제·공부 시간·학습지·단원 정답률·복습), comment, publish(irreversible, 공유 토큰), unpublish, delete/list/get(학생·학부모는 공유된 것만) | report.latest | report.built/published |
+| class | ✓ 다듬기 | lesson_create/update/delete/list/get(자료 file_ids·학생 student_ids·summary), ink_save(쪽마다 획 배열, 0..1 좌표, version 충돌 409), ink_clear, render(판서본 PDF: 원본 PDF 쪽 + 획을 벡터로 합침, 사진은 한 쪽), publish/unpublish(학생만, 학부모 불가). 파일 접근: 공개된 자기 수업의 자료·판서본만 | class.recent | class.ink_saved/published |
 | flow | ✓ 6단계 (core) | run(수동), runs, approve(irreversible), reject, recipes, recipe_build | — | — |
 | coach | ✓ 7단계 | note_create/update/delete/list/get(기억 메모, 만료), today(역할별 오늘), suggest_scan, suggestions, suggestion_accept(제안 실행, 되돌리기는 unaccept가 내부 실행들을 역순으로 되돌림), suggestion_dismiss(_many). 설정 wrong_pile/late/report_days/promote_after. 리스너: grade.graded·fix.reviewed → 그 학생 살펴보기 | coach.today, coach.suggestions | coach.suggested/accepted |
 | platform | ✓ 8단계 (core) | template_save(데이터 id 제거)/delete/restore/share/list, project_from_template(모듈 설치+프로젝트 생성 한 묶음, 되돌리기=undo_runs), undo_runs, usage(플랜 한도) | — | template_saved, project_started |

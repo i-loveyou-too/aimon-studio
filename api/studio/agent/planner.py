@@ -23,6 +23,7 @@ from . import parse as P
 
 # block keyword → block type (longest keywords first when matching)
 BLOCK_WORDS = [
+    ("수업 자료실", "class.recent"), ("판서", "class.recent"),
     ("학생 명단", "students.roster"), ("학생명단", "students.roster"), ("명단", "students.roster"),
     ("내 정보", "students.me_card"),
     ("이번 주 공부 시간", "timer.week"), ("공부 시간", "timer.week"), ("공부시간", "timer.week"),
@@ -47,7 +48,7 @@ DEFAULT_BLOCKS = {
 AUD_KO = {"student": "학생", "parent": "학부모", "teacher": "강사", "public": "공개"}
 MODULE_WORDS = {"학생": "students", "캘린더": "calendar", "달력": "calendar", "일정": "calendar", "체크리스트": "checklist",
                 "메모": "memo", "타이머": "timer", "문제은행": "bank", "학습지": "paper", "채점": "grade", "풀이": "solve",
-                "오답": "fix", "복습": "fix", "리포트": "report"}
+                "오답": "fix", "복습": "fix", "리포트": "report", "판서": "class", "수업 자료": "class", "CLASS": "class"}
 
 ADD = re.compile(r"추가|넣어|넣고|붙여|달아|만들어|보여\s*줘|놔|두고|둬")
 REMOVE = re.compile(r"빼|삭제|지워|없애|치워")

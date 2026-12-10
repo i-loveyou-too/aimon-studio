@@ -190,3 +190,18 @@ ol.nodes .node.add { border-style: dashed; border-color: var(--line); background
   .editor[data-pane="blocks"] > aside.left, .editor[data-pane="canvas"] > main, .editor[data-pane="side"] > aside.right { display: block; }
   .editor > main { padding: 14px 12px; }
 }
+
+/* CLASS board */
+.board-page { background: var(--soft); min-height: calc(100vh - 49px); display: flex; flex-direction: column; }
+.board-page:fullscreen { background: var(--soft); }
+.board-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 14px; background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 4; }
+.board-bar .on { border-color: var(--ink); font-weight: 700; }
+.swatch { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line); cursor: pointer; padding: 0; }
+.swatch.on { box-shadow: 0 0 0 2px var(--ink); }
+.board-main { display: grid; grid-template-columns: 1fr 240px; flex: 1; min-height: 0; }
+.board-scroll { overflow: auto; padding: 16px; }
+.board-sheet { position: relative; margin: 0 auto; background: #fff; box-shadow: 0 1px 0 var(--line), 0 0 0 1px var(--line); }
+.board-sheet canvas { position: absolute; inset: 0; display: block; }
+.board-side { background: #fff; border-left: 1px solid var(--line); padding: 14px; overflow: auto; }
+.board-side .btn.on { font-weight: 700; text-decoration: underline; text-decoration-color: var(--pen); }
+@media (max-width: 900px) { .board-main { grid-template-columns: 1fr; } .board-side { border-left: none; border-top: 1px solid var(--line); } .board-scroll { padding: 8px; } }

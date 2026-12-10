@@ -52,7 +52,7 @@ def _builtin_math() -> Dict[str, Any]:
     weekly = recipes.build("weekly_report", {"weekday": 0, "hour": 21})["flow"]
     weekly["enabled"] = False  # the teacher turns it on
     patch = recipes.build("patch_on_wrong", {"min_wrong": 3})["flow"]
-    mods = ["students", "calendar", "checklist", "memo", "timer", "bank", "paper", "grade", "solve", "fix", "report", "coach"]
+    mods = ["students", "calendar", "checklist", "memo", "timer", "bank", "paper", "grade", "solve", "fix", "report", "class", "coach"]
     spec = {
         "version": 1, "meta": {"title": "수학 관리반", "description": "숙제·학습지·자동 채점·오답 복습·리포트를 한 곳에서"},
         "theme": {"accent": "#d33b2c", "paper": "grid", "font": "sans"},

@@ -37,7 +37,7 @@
 
 완료 기준: ☑ 정답지 세트 16/16 통과(tests/agent_golden.jsonl) ☑ via=agent 기록·전부 되돌리기 ☑ 권한 상속 테스트 ☑ 브라우저 e2e(e2e/agent.e2e.mjs). 기록:, 에이전트 실행은 via=agent로 기록·되돌리기 가능, 권한 상속 테스트
 
-## 5. EDUCATION ☑ (class 판서는 보류, D-014)
+## 5. EDUCATION ☑ (class 판서는 다듬기 단계에서 완료, D-021)
 
 모듈: `bank`(개인 문제은행: 원본 PDF/이미지 + 메타), `paper`(PDF 학습지), `solve`(웹 풀이), `grade`(채점: 기존 grade_attempt 이식), `class`(수업 판서), `fix`(FIX/PATCH 재출제), `report`(리포트·학부모 링크). 파일 저장소 분리 선행.
 

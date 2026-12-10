@@ -33,9 +33,10 @@ def can_read(ctx: ToolContext, f: StoredFile) -> bool:
     if ctx.role in STAFF or f.audience == "members" or f.created_by == ctx.actor_id:
         return True
     if ctx.role == "student":
+        from ..modules.classroom import student_can_read_class_file
         from ..modules.education import student_can_read_file
 
-        return student_can_read_file(ctx, f.id)
+        return student_can_read_file(ctx, f.id) or student_can_read_class_file(ctx, str(f.id))
     return False
 
 

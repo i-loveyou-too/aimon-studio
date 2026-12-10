@@ -37,7 +37,7 @@ try {
   await tp.locator('input[name="name"]').fill("고2 관리반");
   await tp.locator('input[name="slug"]').fill("g2");
   await tp.getByRole("button", { name: "이 템플릿으로 시작" }).click();
-  await page.getByText(/모듈 12개를 켜요/).waitFor();
+  await page.getByText(/모듈 13개를 켜요/).waitFor();
   await page.locator(".sheet", { hasText: "고2 관리반" }).getByRole("link", { name: "편집" }).waitFor();
   await page.getByTestId("usage").waitFor();
   await page.screenshot({ path: `${shots}/platform-start.png`, fullPage: true });

@@ -6,3 +6,4 @@ from . import education  # noqa: F401  bank, paper, grade, solve, fix, report
 from . import flow  # noqa: F401  automations (core)
 from . import coach  # noqa: F401  PERSONAL AI: today, notes, suggestions
 from . import platform  # noqa: F401  templates, usage (core)
+from . import classroom  # noqa: F401  CLASS: lessons, 판서, 수업 자료실
