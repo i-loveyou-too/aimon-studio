@@ -313,3 +313,24 @@ def test_agent_turns_education_modules_on(make_user):
     w = u.channel()
     pl = agent(u, w, "오답 복습 기능 켜줘")
     assert [x["input"]["module_id"] for x in pl["steps"]] == ["students", "bank", "paper", "grade", "solve", "fix"]
+
+
+def test_pdf_question_pages_are_merged_as_is(edu):
+    """A question kept as a PDF page (no LaTeX conversion) lands in the worksheet as the original vector page."""
+    from reportlab.lib.pagesizes import A5
+    from reportlab.pdfgen import canvas
+
+    t, w = edu.t, edu.w
+    b = io.BytesIO()
+    c = canvas.Canvas(b, pagesize=A5)
+    for n in (1, 2):
+        c.drawString(40, 500, f"ORIGINAL-QUESTION-PAGE-{n}")
+        c.showPage()
+    c.save()
+    f = upload(t, w, b.getvalue(), name="exam.pdf", mime="application/pdf").json()
+    it = t.out(w, "bank.item_create", {"source": "자체 모의", "no": 7, "form": "choice", "answer": "2", "file_id": f["id"], "page": 2})["output"]
+    p = t.out(w, "paper.paper_create", {"title": "PDF 문항", "item_ids": [it["id"]], "layout": "one"})["output"]
+    r = t.out(w, "paper.render", {"id": p["id"]})
+    pdf = PdfReader(io.BytesIO(t.get(f"/w/{w}/files/{r['output']['file_id']}").content))
+    text = pdf.pages[0].extract_text()
+    assert "ORIGINAL-QUESTION-PAGE-2" in text and "ORIGINAL-QUESTION-PAGE-1" not in text and "PDF 문항" in text

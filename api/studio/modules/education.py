@@ -253,24 +253,41 @@ def render_pdf(ctx: ToolContext, title: str, items: List[Dict[str, Any]], layout
             c.line(W / 2, H - margin - 24, W / 2, margin)
         return H - margin - 30
 
+    from pypdf import PdfReader
+
     page_no, col = 1, 0
     top = header(page_no)
     y = top
+    slots = []  # PDF questions: (page_no, x, y_bottom, w, h, source page) merged in as vectors after layout
     for no, it in enumerate(items, 1):
         img = None
+        src = None
         if it.get("file_id"):
             f = ctx.db.get(StoredFile, UUID(it["file_id"]))
             if f is not None and f.mime.startswith("image/"):
                 img = ImageReader(io.BytesIO(storage().get(f.key)))
+            elif f is not None and f.mime == "application/pdf":
+                try:
+                    rd = PdfReader(io.BytesIO(storage().get(f.key)))
+                    src = rd.pages[min(max((it.get("page") or 1) - 1, 0), len(rd.pages) - 1)]
+                except Exception:
+                    import logging
+
+                    logging.getLogger("studio.paper").exception("PDF 문항을 읽지 못했어요")
+                    src = None
         if img is not None:
             iw, ih = img.getSize()
             w = col_w - 18
             h = ih * w / iw
-            h = min(h, top - margin - 20)
+            h = min(h, top - margin - 30)
+        elif src is not None:
+            sw, sh = float(src.mediabox.width), float(src.mediabox.height)
+            w = col_w - 18
+            h = min(sh * w / sw, top - margin - 30)
         else:
             w, h = col_w - 18, 60
         need = h + 26
-        if y - need < margin:
+        if y - need < margin and y < top:  # a fresh column always takes the item
             col += 1
             if col >= cols:
                 c.showPage()
@@ -287,6 +304,8 @@ def render_pdf(ctx: ToolContext, title: str, items: List[Dict[str, Any]], layout
             c.drawRightString(x + col_w, y - 12, f"[{pts}점]")
         if img is not None:
             c.drawImage(img, x + 18, y - 16 - h, width=w, height=h, preserveAspectRatio=True, anchor="nw")
+        elif src is not None:
+            slots.append((page_no, x + 18, y - 16 - h, w, h, src))
         else:
             c.setFont("HYGothic-Medium", 10)
             text = (it.get("text") or f"{it.get('source', '')} {it.get('no') or ''}번 (원본 파일 참고)").strip()
@@ -297,7 +316,19 @@ def render_pdf(ctx: ToolContext, title: str, items: List[Dict[str, Any]], layout
         y -= need + 8
     c.showPage()
     c.save()
-    return buf.getvalue()
+    if not slots:
+        return buf.getvalue()
+    from pypdf import PdfWriter, Transformation
+
+    out = PdfWriter(clone_from=PdfReader(io.BytesIO(buf.getvalue())))
+    for pno, x, yb, w, h, src in slots:
+        sw, sh = float(src.mediabox.width), float(src.mediabox.height)
+        k = min(w / sw, h / sh)
+        tf = Transformation().translate(-float(src.mediabox.left), -float(src.mediabox.bottom)).scale(k, k).translate(x, yb + h - sh * k)
+        out.pages[pno - 1].merge_transformed_page(src, tf)
+    o = io.BytesIO()
+    out.write(o)
+    return o.getvalue()
 
 
 @tool("paper.render", "학습지 PDF 만들기", "Render the worksheet PDF from the items' original files and attach it.", IdIn,
