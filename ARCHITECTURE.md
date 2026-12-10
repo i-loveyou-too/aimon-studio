@@ -1,0 +1,117 @@
+# ARCHITECTURE.md — 기술·DB·모듈·에이전트 설계
+
+## 전체 구조
+
+```
+aimon-studio/
+├─ api/                  FastAPI + SQLAlchemy 2 + PostgreSQL (RLS)
+│  ├─ studio/
+│  │  ├─ main.py         앱 조립 (라우터 등록, 모듈 import = 레지스트리 등록)
+│  │  ├─ config.py db.py 설정, 엔진, 테넌트 컨텍스트(set_config 'app.workspace_id')
+│  │  ├─ models.py       ORM (아래 DB 표)
+│  │  ├─ security.py auth.py   scrypt 비밀번호, 불투명 세션 토큰(SHA-256만 저장), 워크스페이스 컨텍스트
+│  │  ├─ spec/           schema.py(Spec 모델) · patch.py(RFC 6902) · validate.py(레지스트리 규칙)
+│  │  ├─ modules/        registry.py(Module/Tool/BlockDef) · records.py(버전 저장소) · core.py · <모듈>.py
+│  │  ├─ tools/runtime.py  권한→입력검증→미리보기/실행→사후검증→기록→되돌리기
+│  │  └─ routers/        auth, workspaces, tools(/w/{slug}/tools/*), registry, public
+│  ├─ migrations/        Alembic (0001: 테이블 + RLS 정책)
+│  └─ tests/             pytest (studio_test DB, 매 실행 초기화)
+└─ web/                  Next.js (2단계부터)
+```
+
+## 핵심 개념
+
+### 1. System Spec (하나의 JSON)
+
+프로젝트(= 하나의 교육 시스템)의 모든 설정. 스키마는 `api/studio/spec/schema.py`.
+
+```json
+{
+  "version": 1,
+  "meta":   {"title": "상승수학", "description": ""},
+  "theme":  {"accent": "#d33b2c", "paper": "plain|grid|lined", "font": "sans|serif|hand"},
+  "modules": {"calendar": {"settings": {}}},
+  "pages":  [{"id": "home", "title": "홈", "path": "/", "audience": "teacher|student|parent|public",
+              "sections": [{"id": "main", "layout": "one|two|grid",
+                            "blocks": [{"id": "b1", "type": "calendar.month", "props": {}}]}]}],
+  "flows":  [{"id": "f1", "name": "주간 리포트", "enabled": false,
+              "trigger": {"kind": "manual|schedule|event", "cron": "0 21 * * 0", "event": "grade.graded"},
+              "steps": [{"id": "s1", "tool": "report.weekly_send", "input": {}}]}]
+}
+```
+
+검증 2단계: ① pydantic 구조(추가 필드 금지, id/path 형식, 중복 id 금지) ② 레지스트리 규칙(블록 존재·모듈 사용 선언·워크스페이스 설치 여부·블록 audience·props 스키마·flow 도구 존재·flow 허용 도구·이벤트 존재).
+
+### 2. 모든 편집 = Spec patch
+
+- `core.spec_patch {project_id, base_rev, ops[], message}` → 적용 → 검증 → 새 `spec_versions` 행(rev+1).
+- `base_rev ≠ current_rev`면 409 conflict (CLASS의 `base_rev` 방식). 편집기는 다시 불러와 재시도.
+- 되돌리기 = `core.spec_restore {rev}` (이전 버전을 **새 버전으로** 복사, 이력 보존).
+- 게시 = `projects.published_rev` 설정 (`core.spec_publish`, irreversible → 명시 승인 필요). 공개 조회 `GET /public/{ws}/{project}` 는 `audience=public` 페이지만, flows는 제외.
+
+### 3. 모듈 레지스트리
+
+모듈 = `Module(id, version, title, depends_on, settings, tools[], blocks[], events[], core)`.
+- **Tool**: `name, title, description, input(pydantic), risk, roles, run(ctx, input) -> ToolResult(output, summary, undo), verify?, flow`.
+- **BlockDef**: `name, title, audiences, props(pydantic), data_tool` — 화면 블록. 렌더러는 `data_tool`(read 도구)로 데이터를 가져온다.
+- `GET /registry` 가 모든 모듈 manifest(도구 JSON Schema 포함)를 준다. 프런트 편집기와 에이전트가 같은 manifest를 읽는다.
+
+### 4. 도구 실행기 (`tools/runtime.py`)
+
+| 단계 | 내용 |
+|---|---|
+| 권한 | `ctx.role ∈ tool.roles`, flow에서 `tool.flow` 확인 |
+| 입력 | pydantic 검증, 실패 422 |
+| 승인 | read: 불필요 / reversible: UI·system은 클릭이 승인, agent·flow·api는 `approved` 필요 / irreversible: 항상 `approved` |
+| 미리보기 | SAVEPOINT 안에서 실제 실행 → 결과 반환 → 롤백 (`ctx.dry_run=True`, 외부 발송 도구는 이 플래그를 보고 건너뜀) |
+| 실행 | 여러 호출을 하나의 SAVEPOINT로 원자 실행, 각 도구 `verify` 실패 시 전체 롤백(500 verify_failed) |
+| 기록 | 쓰기 도구마다 `tool_runs`(actor, via, input, output, undo, status). 실패도 기록 |
+| 되돌리기 | `POST /w/{slug}/runs/{id}/undo` → 저장된 undo 호출 실행(그 자체도 기록되어 다시 되돌릴 수 있음) |
+
+API: `POST /w/{slug}/tools/{name} {input, approved, preview}`, `POST /w/{slug}/batch {calls[], approved, preview}`, `GET /w/{slug}/runs`.
+
+### 5. 데이터 격리
+
+- 공유 DB, 테넌트 테이블마다 `workspace_id` + PostgreSQL RLS(`ENABLE` + `FORCE`).
+- 정책: `workspace_id = current_setting('app.workspace_id')::uuid`. 세션 트랜잭션 시작 시 `after_begin` 이벤트가 `set_config(..., true)`로 설정 → **설정이 없으면 0행(fail closed)**.
+- `memberships`: 자기 행(`app.account_id`) 또는 현재 워크스페이스 행만 보임.
+- 비테넌트(전역) 테이블: `accounts`, `auth_sessions`, `workspaces`, `alembic_version`.
+- 앱 DB 역할은 superuser가 아니어야 한다(superuser는 RLS 우회).
+- API에서도 남의 워크스페이스는 404(존재 자체를 숨김).
+
+### 6. 계정·워크스페이스·역할
+
+- 가입하면 개인 공간(`kind=personal`, 학생 Studio의 바탕)이 자동 생성된다. 강사는 `POST /workspaces`로 채널(`kind=channel`)을 만든다.
+- 역할: `owner | teacher | assistant | student | parent`. 강사 추가·제거는 owner만.
+- 에이전트 권한 = 부른 사람의 역할(별도 권한 없음).
+
+## DB 테이블 (0001_foundation)
+
+| 테이블 | 테넌트 | 설명 |
+|---|---|---|
+| accounts | 전역 | 이메일, 이름, scrypt 해시 |
+| auth_sessions | 전역 | 토큰 SHA-256, 만료, 폐기 |
+| workspaces | 전역 | slug(채널 주소), kind(channel/personal), owner |
+| memberships | RLS(특수) | workspace × account × role |
+| projects | RLS | slug, current_rev, published_rev, archived_at |
+| spec_versions | RLS | rev별 전체 spec + 적용 ops + message + author + via |
+| module_installs | RLS | 워크스페이스별 켜진 모듈과 설정 |
+| records | RLS | 모듈 데이터(JSONB) + version + subject_id(대상 학생 등) + deleted_at |
+| record_history | RLS | records 변경 전 스냅샷(버전별) → `core.record_restore`로 롤백 |
+| tool_runs | RLS | 모든 쓰기 도구 실행 기록, undo 호출 |
+
+## 모듈 표
+
+| 모듈 | 상태 | 도구 | 블록 | 이벤트 |
+|---|---|---|---|---|
+| core | ✓ 1단계 | workspace_get/rename, member_list/add/remove/restore, module_catalog/install/uninstall/configure, project_list/create/archive/unarchive, spec_get/history/validate/patch/restore/publish/unpublish, record_restore | — | — |
+
+(BASIC·EDUCATION 모듈은 구현되면 이 표에 추가한다.)
+
+## 에이전트 설계 (4단계 예정, 요약)
+
+1. 입력: 자연어 + 현재 Spec + 레지스트리 manifest(도구 스키마) + 호출자 역할.
+2. 출력: **계획(plan)** = 도구 호출 목록(`Call[]`) + 사람이 읽을 요약. 코드·SQL 생성 없음.
+3. 계획은 `runtime.preview`로 실제 결과를 미리 보여 주고, 승인 시 `runtime.execute(approved=True)`로 원자 실행. 실행 후 `verify`. 결과는 `tool_runs`에 `via=agent`.
+4. 파서 우선(기존 `assist_parse.py` 방식), 필요할 때만 LLM. 모델 비종속(LLM 어댑터 인터페이스).
+5. 정답지 세트(요청 → 기대 계획)로 회귀 테스트.
