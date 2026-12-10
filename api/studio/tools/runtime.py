@@ -123,18 +123,22 @@ def execute(ctx: ToolContext, calls: List[Call], *, approved: bool = False, note
 
     out: List[Outcome] = []
     mark = len(ctx.events)
+    prev_run = ctx.run_id  # a tool may call execute again (e.g. accepting a suggestion): keep the outer run id
+    nested = getattr(ctx, "_executing", False)
+    ctx._executing = True
     sp = db.begin_nested()
     try:
         for t, c in zip(tools, calls):
             data = _check(t, ctx, c.input)
-            ctx.run_id = uuid4()
+            rid = uuid4()
+            ctx.run_id = rid
             n = len(ctx.events)
             res = _run_one(t, ctx, data)
             if t.risk != "read":
-                db.add(ToolRun(id=ctx.run_id, workspace_id=ctx.workspace_id, actor_id=ctx.actor_id, via=ctx.via,
+                db.add(ToolRun(id=rid, workspace_id=ctx.workspace_id, actor_id=ctx.actor_id, via=ctx.via,
                                tool=t.name, input=data.model_dump(mode="json"), output=res.output, status="done",
                                undo=res.undo, note=note[:300]))
-            out.append(Outcome(t.name, res.output, res.summary, ctx.run_id if t.risk != "read" else None, res.undo, t.risk,
+            out.append(Outcome(t.name, res.output, res.summary, rid if t.risk != "read" else None, res.undo, t.risk,
                                ctx.events[n:]))
         db.flush()
         sp.commit()
@@ -144,9 +148,10 @@ def execute(ctx: ToolContext, calls: List[Call], *, approved: bool = False, note
         _log_failure(ctx, calls, e)
         raise
     finally:
-        ctx.run_id = None
+        ctx.run_id = prev_run
+        ctx._executing = nested
     evs = [e for o in out for e in o.events]
-    if evs:
+    if evs and not nested:  # only the outermost call hands events to automations (once each)
         from ..flow.engine import dispatch
 
         dispatch(ctx, evs)  # automations listening to these events (never raises)

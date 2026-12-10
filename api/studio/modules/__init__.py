@@ -4,3 +4,4 @@ from . import core  # noqa: F401
 from . import basic  # noqa: F401  students, calendar, checklist, memo, timer
 from . import education  # noqa: F401  bank, paper, grade, solve, fix, report
 from . import flow  # noqa: F401  automations (core)
+from . import coach  # noqa: F401  PERSONAL AI: today, notes, suggestions

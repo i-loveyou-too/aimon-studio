@@ -67,6 +67,7 @@ def dispatch(ctx: ToolContext, events: List[Dict[str, Any]]) -> List[FlowRun]:
     except Exception:  # pragma: no cover - never break the caller
         log.exception("flow lookup failed")
         return []
+    _module_listeners(ctx, events)
     for ev in events:
         for p, rev, f in flows:
             tr = f["trigger"]
@@ -77,6 +78,24 @@ def dispatch(ctx: ToolContext, events: List[Dict[str, Any]]) -> List[FlowRun]:
             if r is not None:
                 started.append(r)
     return started
+
+
+def _module_listeners(ctx: ToolContext, events: List[Dict[str, Any]]) -> None:
+    hooks = [(m, ev) for ev in events for m in registry.modules.values() if ev["event"] in m.listeners]
+    if not hooks:
+        return
+    on = set(_installed(ctx))
+    for m, ev in hooks:
+        if m.id not in on:
+            continue
+        fctx = _flow_ctx(ctx.db, ctx.workspace_id, ctx.flow_depth + 1)
+        sp = ctx.db.begin_nested()
+        try:
+            m.listeners[ev["event"]](fctx, ev.get("payload") or {})
+            sp.commit()
+        except Exception:
+            sp.rollback()
+            log.exception("listener %s for %s failed", m.id, ev["event"])
 
 
 def start(db: Session, ws_id: UUID, project: Project, rev: int, flow: Dict[str, Any], trigger: str, *,

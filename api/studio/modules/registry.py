@@ -116,6 +116,8 @@ class Module:
     tools: List[Tool] = field(default_factory=list)
     blocks: List[BlockDef] = field(default_factory=list)
     events: List[str] = field(default_factory=list)
+    # built-in reactions to events (run like flows: via="flow", channel owner, only when the module is installed)
+    listeners: Dict[str, Callable[["ToolContext", Dict[str, Any]], None]] = field(default_factory=dict)
 
     def manifest(self) -> Dict[str, Any]:
         return {

@@ -205,7 +205,7 @@ class Planner:
     # ------------------------------------------------------------ rules
     def plan(self) -> Plan:
         t = self.text
-        for rule in (self.r_module, self.r_flow, self.r_status, self.r_student_add, self.r_fix_paper, self.r_report, self.r_assign,
+        for rule in (self.r_module, self.r_coach, self.r_flow, self.r_status, self.r_student_add, self.r_fix_paper, self.r_report, self.r_assign,
                      self.r_event_move, self.r_event_add,
                      self.r_checklist, self.r_memo, self.r_timer_goal, self.r_theme, self.r_title, self.r_page, self.r_block):
             if rule(t):
@@ -264,6 +264,42 @@ class Planner:
             data["school"] = school.group(1)
         self.steps.append(Step("students.student_create", data, f"{name} 학생 등록"))
         return True
+
+    # PERSONAL AI -----------------------------------------------
+    def r_coach(self, t: str) -> bool:
+        m = re.match(r"^\s*(?:기억해\s*(?:줘|둬|두어|놔)?|잊지\s*마)\s*[:：]?\s*(.+)$", t, re.S) or \
+            re.search(r"^(.+?)\s*(?:라고|이라고)\s*기억해", t, re.S)
+        if m:
+            body = m.group(1).strip()
+            self.need_module("coach")
+            data: Dict[str, Any] = {"body": body[:2000]}
+            s = self.one_student()
+            if s is None and self.questions:
+                return True
+            if s:
+                data["student_id"] = s["id"]
+            today = self._today()
+            if re.search(r"이번\s*주", body):
+                data["expires"] = (today + timedelta(days=6 - today.weekday())).isoformat()
+            elif re.search(r"오늘", body):
+                data["expires"] = today.isoformat()
+            else:
+                d = P.parse_date(body, self.c.now) if re.search(r"까지", body) else None
+                if d:
+                    data["expires"] = d.isoformat()
+            self.steps.append(Step("coach.note_create", data, "기억해 두기" + (f" (~{data['expires'][5:].replace('-', '/')})" if data.get("expires") else "")))
+            return True
+        if re.search(r"오늘.*(?:뭐\s*해|뭐\s*하|할\s*일\s*(?:알려|뭐)|챙길|챙겨야|계획)|(?:뭐부터|무엇부터)\s*(?:해|할)", t) and \
+                not re.search(r"페이지|화면|블록|추가|만들어", t):
+            self.need_module("coach")
+            s = self.one_student() if self.ctx.role in ("owner", "teacher", "assistant") else None
+            self.steps.append(Step("coach.today", {"student_id": s["id"]} if s else {}, f"{s['name'] + ' ' if s else ''}오늘 할 일 정리"))
+            return True
+        if re.search(r"(?:살펴|둘러|점검)\s*봐|제안\s*해", t):
+            self.need_module("coach")
+            self.steps.append(Step("coach.suggest_scan", {}, "반 전체 살펴보고 제안 만들기"))
+            return True
+        return False
 
     # FLOW ------------------------------------------------------
     def r_flow(self, t: str) -> bool:
