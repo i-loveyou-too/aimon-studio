@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional
 from uuid import UUID
 
@@ -32,6 +32,10 @@ BLOCK_WORDS = [
     ("다가오는 일정", "calendar.agenda"), ("일정", "calendar.agenda"),
     ("체크리스트", "checklist.today"), ("할 일", "checklist.today"), ("할일", "checklist.today"),
     ("메모", "memo.board"),
+    ("문제은행 현황", "bank.stats"), ("문제은행", "bank.stats"),
+    ("풀 과제", "solve.todo"), ("학습지 과제", "solve.todo"), ("최근 제출", "solve.recent"),
+    ("오늘 복습", "fix.today"), ("오답 복습", "fix.today"),
+    ("최근 리포트", "report.latest"), ("리포트", "report.latest"),
 ]
 AUD_WORDS = {"학생": "student", "학부모": "parent", "부모": "parent", "강사": "teacher", "선생": "teacher", "관리": "teacher", "공개": "public", "홍보": "public"}
 DEFAULT_BLOCKS = {
@@ -42,7 +46,8 @@ DEFAULT_BLOCKS = {
 }
 AUD_KO = {"student": "학생", "parent": "학부모", "teacher": "강사", "public": "공개"}
 MODULE_WORDS = {"학생": "students", "캘린더": "calendar", "달력": "calendar", "일정": "calendar", "체크리스트": "checklist",
-                "메모": "memo", "타이머": "timer"}
+                "메모": "memo", "타이머": "timer", "문제은행": "bank", "학습지": "paper", "채점": "grade", "풀이": "solve",
+                "오답": "fix", "복습": "fix", "리포트": "report"}
 
 ADD = re.compile(r"추가|넣어|넣고|붙여|달아|만들어|보여\s*줘|놔|두고|둬")
 REMOVE = re.compile(r"빼|삭제|지워|없애|치워")
@@ -200,7 +205,8 @@ class Planner:
     # ------------------------------------------------------------ rules
     def plan(self) -> Plan:
         t = self.text
-        for rule in (self.r_module, self.r_status, self.r_student_add, self.r_event_move, self.r_event_add,
+        for rule in (self.r_module, self.r_status, self.r_student_add, self.r_fix_paper, self.r_report, self.r_assign,
+                     self.r_event_move, self.r_event_add,
                      self.r_checklist, self.r_memo, self.r_timer_goal, self.r_theme, self.r_title, self.r_page, self.r_block):
             if rule(t):
                 break
@@ -257,6 +263,92 @@ class Planner:
         if school and school.group(1) != name:
             data["school"] = school.group(1)
         self.steps.append(Step("students.student_create", data, f"{name} 학생 등록"))
+        return True
+
+    # EDUCATION -------------------------------------------------
+    def _today(self) -> date:
+        from zoneinfo import ZoneInfo
+
+        return (self.c.now or datetime.now(ZoneInfo("Asia/Seoul"))).astimezone(ZoneInfo("Asia/Seoul")).date()
+
+    def r_fix_paper(self, t: str) -> bool:
+        if not re.search(r"오답|복습|PATCH|패치", t, re.I) or not re.search(r"학습지|내줘|내주|만들어|뽑아", t) \
+                or re.search(r"페이지|화면|블록|모듈|기능", t):
+            return False
+        s = self.one_student()
+        if s is None:
+            if not self.questions:
+                self.notes.append("어느 학생의 오답 복습지인지 이름을 넣어 주세요.")
+            return True
+        self.need_module("fix")
+        until = P.parse_date(t, self.c.now) if re.search(r"까지", t) else None
+        data: Dict[str, Any] = {"student_id": s["id"], "until": (until or self._today() + timedelta(days=365)).isoformat()}
+        due = P.parse_date(re.sub(r".*?까지", "", t), self.c.now) if until else P.parse_date(t, self.c.now)
+        if due:
+            data["due"] = due.isoformat()
+        self.steps.append(Step("fix.make_paper", data, f"{s['name']} 오답 복습 학습지(PATCH) 만들어 내주기"))
+        return True
+
+    def period(self, t: str):
+        today = self._today()
+        mon = today - timedelta(days=today.weekday())
+        if "지난주" in t or "지난 주" in t:
+            return mon - timedelta(days=7), mon - timedelta(days=1)
+        if "이번 주" in t or "이번주" in t:
+            return mon, today
+        if "지난달" in t or "지난 달" in t:
+            first = today.replace(day=1)
+            prev_end = first - timedelta(days=1)
+            return prev_end.replace(day=1), prev_end
+        if "이번 달" in t or "이번달" in t:
+            return today.replace(day=1), today
+        m = re.search(r"(\d+)\s*(주|일)", t)
+        if m:
+            n = int(m.group(1)) * (7 if m.group(2) == "주" else 1)
+            return today - timedelta(days=n - 1), today
+        return today - timedelta(days=6), today
+
+    def r_report(self, t: str) -> bool:
+        if "리포트" not in t or not re.search(r"만들|작성|뽑|써|정리", t) or re.search(r"페이지|화면|블록|모듈|기능", t):
+            return False
+        roster = self.roster()
+        found = [x[0] for x in P.find_students(t, roster)]
+        if not found and re.search(r"전체|모두|다\b|학생들", t):
+            found = [r for r in roster]
+        if not found:
+            if P.given_name_ambiguous(t, roster):
+                self.one_student()
+            else:
+                self.notes.append("누구의 리포트인지 이름을 넣어 주세요.")
+            return True
+        self.need_module("report")
+        start, end = self.period(t)
+        for s in found:
+            self.steps.append(Step("report.build", {"student_id": s["id"], "start": start.isoformat(), "end": end.isoformat()},
+                                   f"{s['name']} {start:%m/%d}~{end:%m/%d} 리포트 만들기"))
+        return True
+
+    def r_assign(self, t: str) -> bool:
+        if not re.search(r"내줘|내주|배포|숙제로|과제로", t) or "paper" not in self.installed:
+            return False
+        papers = sorted(R.listing(self.ctx, "paper", "paper", limit=2000), key=lambda r: -len(r.data.get("title", "")))
+        paper = next((p for p in papers if p.data.get("title") and p.data["title"].replace(" ", "") in t.replace(" ", "")), None)
+        if paper is None:
+            return False
+        roster = self.roster()
+        found = [x[0] for x in P.find_students(t, roster)]
+        if not found and re.search(r"전체|모두|다\b|학생들", t):
+            found = roster
+        if not found:
+            self.notes.append("누구에게 내줄지 이름을 넣어 주세요.")
+            return True
+        self.need_module("solve")
+        data: Dict[str, Any] = {"paper_id": str(paper.id), "student_ids": [s["id"] for s in found]}
+        due = P.parse_date(t.replace(paper.data["title"], ""), self.c.now)
+        if due:
+            data["due"] = due.isoformat()
+        names = ", ".join(s["name"] for s in found)
+        self.steps.append(Step("solve.assign", data, f"'{paper.data['title']}'을(를) {names}에게 내주기"))
         return True
 
     def _event_kind(self, t: str) -> str:

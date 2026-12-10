@@ -267,3 +267,49 @@ def test_report_build_publish_and_share_link(edu):
     # turning it off kills the link
     t.out(w, "report.unpublish", {"id": rep["id"]})
     assert edu.t.client.get(f"/public/{w}/report/{tok}").status_code == 404
+
+
+# ---------------------------------------------------------------- agent rules for EDUCATION
+
+NOW = "2027-01-06T10:00:00+09:00"  # Wednesday
+
+
+def agent(u, w, text):
+    r = u.post(f"/w/{w}/agent/plan", {"text": text, "now": NOW})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_agent_fix_paper_report_and_assign(edu):
+    t, w, s = edu.t, edu.w, edu.s
+    items = make_items(t, w)
+    p, a = assign(edu, items[:2])
+    s.out(w, "solve.submit", {"id": a["output"]["assignments"][0]["id"], "answers": {items[0]["id"]: "9", items[1]["id"]: "12"}})
+
+    pl = agent(t, w, "윤지 오답 복습지 만들어서 내줘")
+    assert [x["tool"] for x in pl["steps"]] == ["fix.make_paper"] and pl["error"] is None, pl
+    assert pl["preview"][0]["output"]["count"] == 1
+    ex = t.post(f"/w/{w}/agent/execute", {"text": pl["text"], "steps": pl["steps"]})
+    assert ex.status_code == 200, ex.text
+    assert len(s.out(w, "solve.list")["output"]["items"]) == 2
+
+    pl = agent(t, w, "윤지 이번 주 리포트 만들어줘")
+    st = pl["steps"]
+    assert [x["tool"] for x in st] == ["report.build"] and st[0]["input"]["start"] == "2027-01-04" and st[0]["input"]["end"] == "2027-01-06"
+    pl = agent(t, w, "지난주 리포트 학생 전체 뽑아줘")
+    assert len(pl["steps"]) == 2 and pl["steps"][0]["input"]["start"] == "2026-12-28" and pl["steps"][0]["input"]["end"] == "2027-01-03"
+
+    pl = agent(t, w, "주리한테 수열 숙제 금요일까지 내줘")
+    assert [x["tool"] for x in pl["steps"]] == ["solve.assign"], pl
+    assert pl["steps"][0]["input"]["student_ids"] == [edu.jr["id"]] and pl["steps"][0]["input"]["due"] == "2027-01-08"
+
+    # no name -> it asks instead of guessing
+    pl = agent(t, w, "오답 복습지 만들어줘")
+    assert pl["steps"] == [] and "이름" in pl["summary"]
+
+
+def test_agent_turns_education_modules_on(make_user):
+    u = make_user()
+    w = u.channel()
+    pl = agent(u, w, "오답 복습 기능 켜줘")
+    assert [x["input"]["module_id"] for x in pl["steps"]] == ["students", "bank", "paper", "grade", "solve", "fix"]

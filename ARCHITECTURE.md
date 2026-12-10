@@ -99,6 +99,7 @@ API: `POST /w/{slug}/tools/{name} {input, approved, preview}`, `POST /w/{slug}/b
 | records | RLS | 모듈 데이터(JSONB) + version + subject_id(대상 학생 등) + deleted_at |
 | record_history | RLS | records 변경 전 스냅샷(버전별) → `core.record_restore`로 롤백 |
 | tool_runs | RLS | 모든 쓰기 도구 실행 기록, undo 호출 |
+| files (0002) | RLS | 업로드 파일 메타(name, mime, size, sha256, key, audience staff/members, deleted_at). 바이트는 `storage.py`(로컬 `STUDIO_FILES_DIR`, 나중에 S3 호환으로 교체) |
 
 ## 모듈 표
 
@@ -109,14 +110,22 @@ API: `POST /w/{slug}/tools/{name} {input, approved, preview}`, `POST /w/{slug}/b
 | checklist | ✓ 3단계 | list_create/update/delete/list/get, item_add, item_check, item_remove, open | checklist.today | list_*, item_checked, list_completed |
 | memo | ✓ 3단계 | memo_create/update/delete/list/get, board (강사 메모는 share_with_student 전까지 학생 비공개) | memo.board | memo_* |
 | timer | ✓ 3단계 | start, stop, session_discard, summary (설정: daily_goal_minutes, max_session_hours) | timer.study, timer.week | started, stopped |
-| core | ✓ 1단계 | workspace_get/rename, member_list/add/remove/restore, module_catalog/install/uninstall/configure, project_list/create/archive/unarchive, spec_get/history/validate/patch/restore/publish/unpublish, record_restore | — | — |
+| core | ✓ 1단계 | workspace_get/rename, member_list/add/remove/restore, module_catalog/install/uninstall/configure, project_list/create/archive/unarchive, spec_get/view/history/validate/patch/restore/publish/unpublish, record_restore, record_restore_many | — | — |
+| bank | ✓ 5단계 | item_create/update/delete/list/get, search, stats (직원 전용; rights internal/own/licensed) | bank.stats(강사) | item_* |
+| paper | ✓ 5단계 | paper_create/update/delete/list/get, render (reportlab A4 1단·2단, 원본 이미지 그대로 배치, verify=%PDF) | — | paper_* |
+| grade | ✓ 5단계 | mark(직접 ○/✗·부분 점수), regrade. 채점 규칙은 AIMON 2.x `norm_answer`/`gradable`/`grade_attempt` 이식(`grade_marks`) | — | grade.graded |
+| solve | ✓ 5단계 | assign, unassign, list, get(채점 전 정답·해설 숨김), submit(임시 저장/제출→자동 채점→verify) | solve.todo(학생·학부모), solve.recent(강사) | solve.assigned/submitted |
+| fix | ✓ 5단계 | schedule, cancel, due, result(답으로 자동 확인 또는 맞음/틀림), make_paper(PATCH 학습지+내주기), unmake_paper. 설정 review_days [1,3,7], auto_schedule | fix.today | fix.scheduled/reviewed |
+| report | ✓ 5단계 | build(실제 기록: 수업·과제·공부 시간·학습지·단원 정답률·복습), comment, publish(irreversible, 공유 토큰), unpublish, delete/list/get(학생·학부모는 공유된 것만) | report.latest | report.built/published |
+| class | 보류 | 판서(PDF 위 필기)는 FLOW·PERSONAL AI 뒤로 미룸 (D-014) | | |
 
 `modules/kit.py`의 `crud()`가 records 기반 표준 도구 5종(create/update/delete/list/get)을 만든다. 접근 규칙: 직원(owner/teacher/assistant)은 전부, 학생은 본인 프로필(subject_id)·본인이 만든 것, 학부모는 자녀 것 읽기만. `student_may`: none/own/subject.
 
 ## 웹 (web/)
 
 - Next.js 16 App Router, 클라이언트 컴포넌트. 브라우저는 같은 출처 `/api/*`로 호출 → `next.config.mjs` rewrite → API(:8000). 세션은 httpOnly 쿠키.
-- 화면: `/login`, `/`(내 공간·채널 만들기), `/w/{slug}`(프로젝트·모듈 켜기·학생·구성원·실행 기록/되돌리기), `/w/{slug}/p/{id}`(편집기), `/w/{slug}/p/{id}/view`(역할별 화면, `core.spec_view`), `/c/{ws}/{project}`(공개 페이지).
+- 화면: `/login`, `/`(내 공간·채널 만들기), `/w/{slug}`(프로젝트·모듈 켜기·학생·구성원·실행 기록/되돌리기), `/w/{slug}/p/{id}`(편집기), `/w/{slug}/p/{id}/view`(역할별 화면, `core.spec_view`), `/c/{ws}/{project}`(공개 페이지), `/w/{slug}/edu`(교육: 문제은행·학습지·채점·오답 복습·리포트 탭), `/w/{slug}/solve/{id}`(학생 풀이·빨간펜 ○/✗, 강사 직접 채점), `/w/{slug}/report/{id}`(총평·학부모 링크), `/r/{ws}/{token}`(로그인 없는 리포트 링크, API `GET /public/{ws}/report/{token}`).
+- 파일: `POST /w/{slug}/files`(multipart, PDF·이미지, 30MB), `GET /w/{slug}/files/{id}`(직원·members 공개·올린 사람, 학생은 자기 과제·복습에 들어간 문항/학습지 파일만, 해설은 채점 후).
 - 편집기: 팔레트(레지스트리 블록 중 페이지 audience에 맞고 켜진 모듈) → 드래그/클릭 → `lib/patch.ts`가 JSON Patch 생성 → `core.spec_patch(base_rev)`. 블록 props 폼은 레지스트리의 props JSON Schema로 자동 생성(`SchemaForm`). 토스트 되돌리기 = `/runs/{id}/undo`. 이력에서 "이 버전으로" = `core.spec_restore`. 게시는 확인 대화상자 후 `approved=true`.
 - 블록 렌더러(`components/blocks.tsx`)는 블록의 data_tool(read 도구)로 데이터를 읽고, 체크·타이머·메모 추가 같은 동작도 실제 도구를 호출한다. 편집기·미리보기·역할별 화면·공개 페이지가 같은 렌더러(`SiteView`)를 쓴다.
 

@@ -40,3 +40,6 @@
 |---|---|---|
 | 2026-12-10 | v2_assist 계획·승인·실행·되돌리기 흐름 | `tools/runtime.py`로 일반화(미리보기=SAVEPOINT 롤백, 원자 실행, verify, undo 체인) |
 | 2026-12-10 | CLASS `base_rev` 충돌 처리 | `core.spec_patch`의 base_rev 충돌(409)로 적용 |
+| 2026-12-10 | v2_mock `norm_answer`·`gradable`·`grade_attempt` | `modules/education.py` `grade_marks`로 이식(원문자 번호, 앞자리 0, 미확인 정답·서술형은 직접 채점 대기, 배점 없으면 점수 미표시) |
+| 2026-12-10 | 모의고사 과제·오답 FIX/PATCH 흐름 | `solve`·`fix` 모듈(채점 즉시 1·3·7일 복습 예약, 밀린 복습 → PATCH 학습지) |
+| 2026-12-10 | 2.0 리포트(기간 수업 피드백·과제 현황·림쌤 총평·학부모 링크) | `report` 모듈 + `/r/{채널}/{토큰}` |

@@ -37,11 +37,11 @@
 
 완료 기준: ☑ 정답지 세트 16/16 통과(tests/agent_golden.jsonl) ☑ via=agent 기록·전부 되돌리기 ☑ 권한 상속 테스트 ☑ 브라우저 e2e(e2e/agent.e2e.mjs). 기록:, 에이전트 실행은 via=agent로 기록·되돌리기 가능, 권한 상속 테스트
 
-## 5. EDUCATION ☐
+## 5. EDUCATION ☑ (class 판서는 보류, D-014)
 
 모듈: `bank`(개인 문제은행: 원본 PDF/이미지 + 메타), `paper`(PDF 학습지), `solve`(웹 풀이), `grade`(채점: 기존 grade_attempt 이식), `class`(수업 판서), `fix`(FIX/PATCH 재출제), `report`(리포트·학부모 링크). 파일 저장소 분리 선행.
 
-완료 기준: 문항 등록 → 학습지 PDF 생성 → 학생 웹 풀이 → 자동 채점 → 오답 FIX 예약 → 리포트 발행이 한 흐름으로 동작(e2e)
+완료 기준: ☑ 문항 등록 → 학습지 PDF 생성 → 학생 웹 풀이 → 자동 채점 → 오답 FIX 예약 → 리포트 발행이 한 흐름으로 동작(e2e/edu.e2e.mjs) ☑ 파일 RLS ☑ 에이전트 규칙("윤지 오답 복습지 내줘", "이번 주 리포트 만들어줘", "주리한테 수열 숙제 금요일까지 내줘")
 
 ## 6. FLOW ☐
 
