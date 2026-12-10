@@ -22,6 +22,8 @@ export default function Editor({ params }: { params: Promise<{ slug: string; pid
   const { me } = useMe();
   const [project, setProject] = useState<Project | null>(null);
   const [spec, setSpec] = useState<Spec | null>(null);
+  const [pane, setPane] = useState<"blocks" | "canvas" | "side">("canvas"); // phones: one column at a time
+  const narrow = () => typeof window !== "undefined" && window.matchMedia("(max-width: 900px)").matches;
   const [rev, setRev] = useState(0);
   const [registry, setRegistry] = useState<ModuleManifest[]>([]);
   const [installed, setInstalled] = useState<Set<string>>(new Set());
@@ -111,12 +113,17 @@ export default function Editor({ params }: { params: Promise<{ slug: string; pid
         <button className="btn small" onClick={() => setSaveTpl(true)}>템플릿으로 저장</button>
         <button className="btn small pen" onClick={() => setConfirmPublish(true)}>게시</button>
       </TopBar>
-      <div className="editor">
-        <aside>
+      <nav className="pane-tabs" data-testid="pane-tabs">
+        {([["blocks", "페이지·블록"], ["canvas", "화면"], ["side", sel ? "블록 설정" : "설정·자동화"]] as const).map(([k, l]) => (
+          <button key={k} className={pane === k ? "on" : ""} onClick={() => setPane(k)}>{l}</button>
+        ))}
+      </nav>
+      <div className="editor" data-pane={pane}>
+        <aside className="left">
           <h3>페이지</h3>
           {spec.pages.map((p, i) => (
             <button key={p.id} className="btn ghost small" style={{ display: "block", width: "100%", textAlign: "left", fontWeight: i === pIdx ? 700 : 400 }}
-              onClick={() => { setPage(i); setSel(null); }}>
+              onClick={() => { setPage(i); setSel(null); if (narrow()) setPane("canvas"); }}>
               {i === pIdx ? <span className="pen">✓ </span> : "· "}{p.title} <span className="muted">{AUD[p.audience]}</span>
             </button>
           ))}
@@ -137,7 +144,7 @@ export default function Editor({ params }: { params: Promise<{ slug: string; pid
               <div key={b.name} className={`palette-item ${on ? "" : "off"}`} draggable={on} data-block={b.name}
                 title={on ? b.name : `${b.moduleTitle} 모듈을 먼저 켜 주세요`}
                 onDragStart={(e) => e.dataTransfer.setData("text/x-new-block", b.name)}
-                onClick={() => on && apply(P.addBlock(spec, pIdx, Math.max(0, pg.sections.length - 1), pg.sections.at(-1)?.blocks.length ?? 0, b.name), `${b.title} 블록 추가`)}>
+                onClick={() => on && apply(P.addBlock(spec, pIdx, Math.max(0, pg.sections.length - 1), pg.sections.at(-1)?.blocks.length ?? 0, b.name), `${b.title} 블록 추가`).then(() => narrow() && setPane("canvas"))}>
                 {b.title} <span className="muted small">{b.moduleTitle}</span>
               </div>
             );
@@ -212,7 +219,7 @@ export default function Editor({ params }: { params: Promise<{ slug: string; pid
                                 const r = e.currentTarget.getBoundingClientRect();
                                 onDrop(e, si, e.clientY < r.top + r.height / 2 ? bi : bi + 1);
                               }}
-                              onClick={() => setSel([pIdx, si, bi])}>
+                              onClick={() => { setSel([pIdx, si, bi]); if (narrow()) setPane("side"); }}>
                               <div className="blk-head"><span>{blocks[b.type]?.title ?? b.type}</span><span>{b.id}</span></div>
                               <div style={{ pointerEvents: "none" }}><BlockView block={b} ctx={{ ws: slug, role: "teacher" }} /></div>
                             </div>
@@ -238,7 +245,7 @@ export default function Editor({ params }: { params: Promise<{ slug: string; pid
           ) : <>
           {selBlock && sel ? (
             <div className="stack">
-              <div className="spread"><h3>{blocks[selBlock.type]?.title}</h3><button className="btn ghost small" onClick={() => setSel(null)}>닫기</button></div>
+              <div className="spread"><h3>{blocks[selBlock.type]?.title}</h3><button className="btn ghost small" onClick={() => { setSel(null); if (narrow()) setPane("canvas"); }}>닫기</button></div>
               <SchemaForm schema={blocks[selBlock.type]?.props_schema} value={selBlock.props} saving={busy}
                 onSave={(v) => apply(P.setProps(sel[0], sel[1], sel[2], v), `${blocks[selBlock.type]?.title} 설정 변경`)} />
               <button className="btn pen small" onClick={() => { apply(P.removeBlock(...sel), `${blocks[selBlock.type]?.title} 블록 삭제`); setSel(null); }}>블록 삭제</button>

@@ -155,7 +155,7 @@ API: `POST /w/{slug}/tools/{name} {input, approved, preview}`, `POST /w/{slug}/b
 ## 자동화 FLOW (6단계, 구현됨)
 
 - 저장: 프로젝트 spec의 `flows[]`(현재 rev 기준, `enabled`가 스위치). 편집기 자동화 탭·에이전트·레시피가 모두 `core.spec_patch`로 같은 곳을 고친다.
-- 트리거: `event`(도구가 `ctx.emit`한 이벤트, `where`로 payload 일치), `schedule`(cron 5칸, KST, `python -m studio.flow.scheduler`가 20초마다 `tick`, (워크스페이스, flow, 분) 슬롯 유일), `manual`(`flow.run`).
+- 트리거: `event`(도구가 `ctx.emit`한 이벤트, `where`로 payload 일치), `schedule`(cron 5칸, KST, `python -m studio.flow.scheduler` 또는 API 안 백그라운드 스레드(`STUDIO_SCHEDULER=1`, 간격 `STUDIO_SCHEDULER_EVERY`)가 20초마다 `tick`, (워크스페이스, flow, 분) 슬롯 유일), `manual`(`flow.run`).
 - 단계: `tool` + `input`(템플릿 `{{event.subject_id}}`, `{{today}}`, `{{days_ago_6}}`, `{{item.id}}`, `{{steps.s1.outputs}}`) + `when`(안전한 미니 식: 비교·and/or/not·len, eval 없음) + `for_each`(`students.active` 또는 목록 경로).
 - 실행: `runtime.execute`가 끝날 때 이벤트를 `flow.engine.dispatch`로 넘김 → 채널 소유자 권한, via=flow, `flow=True` 도구만, 각 호출은 tool_runs에 기록되어 하나씩 되돌릴 수 있음. 단계 실패 시 그 단계만 롤백되고 run은 failed. irreversible 단계(예: report.publish)는 run을 waiting으로 두고 `flow.approve`(그 자체도 irreversible) 후 이어서 실행. flow가 일으킨 이벤트는 깊이 3까지만 다른 flow를 부름.
 - 레시피(`flow/recipes.py`): weekly_report, patch_on_wrong, welcome_checklist, low_score_memo → 일반 flow JSON + 필요한 모듈.

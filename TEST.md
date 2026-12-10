@@ -45,6 +45,10 @@ cd api && ../.venv/bin/pytest          # studio_test DB를 DROP SCHEMA 후 alemb
 
 강사 A: '템플릿으로 시작' → 수학 관리반(모듈 12개) → 편집기에 페이지 3개·자동화 2개 → '템플릿으로 저장'(공개) → 강사 B(다른 채널): A의 공개 템플릿으로 시작 → 토스트 되돌리기로 보관. 사용량 막대 표시. 스크린샷 platform-start.png
 
+## 브라우저 e2e (web/e2e/mobile.e2e.mjs)
+
+iPhone 13 화면: 편집기는 탭 하나씩(화면만 보이고 좌우 패널 숨김, 가로 넘침 없음) → 페이지·블록 탭에서 '학생 명단' 누르기(rev 2, 화면으로 돌아옴) → 블록 누르면 '블록 설정' 탭 → 제목 저장(rev 3) → 자동화 탭에서 빈 자동화(rev 4). 스크린샷 mobile-canvas / mobile-props / mobile-flow.png
+
 ## 실행 기록
 
 | 날짜 | 범위 | 결과 | 비고 |
@@ -65,3 +69,4 @@ cd api && ../.venv/bin/pytest          # studio_test DB를 DROP SCHEMA 후 alemb
 | 2026-12-10 | api 전체 (다듬기 후) | 85 passed | PDF 문항 벡터 합치기 테스트 추가, 조사 처리 |
 | 2026-12-10 | web e2e 6종 (flow에 노드 직접 편집 추가) | 모두 E2E OK | |
 | 2026-12-10 | api 전체 + e2e edu | 86 passed, E2E OK | 해설·태그·난이도 편집, 채점 뒤 학생 해설 열람 |
+| 2026-12-10 | api 전체 + web e2e 7종(mobile 추가) | 87 passed, 모두 E2E OK | API 안 스케줄러 테스트, 휴대폰(iPhone 13) 편집기 |

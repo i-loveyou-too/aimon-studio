@@ -176,3 +176,17 @@ ol.today li.urgent .tx a, ol.today li.urgent .tx { text-decoration: underline; t
 .tpl.on { border-color: var(--ink); box-shadow: 3px 3px 0 var(--ink); }
 .meter { display: grid; grid-template-columns: 110px 1fr 90px; gap: 8px; align-items: center; font-size: 0.8125rem; margin: 4px 0; }
 ol.nodes .node.add { border-style: dashed; border-color: var(--line); background: #fff; }
+
+/* phones and small tablets: the editor shows one column at a time, switched by the tab bar */
+.pane-tabs { display: none; }
+@media (max-width: 900px) {
+  .topbar .in { flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
+  .topbar .in > .row { flex-wrap: wrap; gap: 6px; min-width: 0; flex-basis: 100% !important; order: 3; }
+  .pane-tabs { display: flex; position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid var(--line); }
+  .pane-tabs button { flex: 1; padding: 10px 4px; background: none; border: none; border-bottom: 2px solid transparent; font: inherit; color: var(--muted); }
+  .pane-tabs button.on { color: var(--ink); border-bottom-color: var(--pen); font-weight: 700; }
+  .editor { grid-template-columns: 1fr; height: auto; min-height: calc(100vh - 100px); }
+  .editor > aside, .editor > main { display: none; border: none !important; }
+  .editor[data-pane="blocks"] > aside.left, .editor[data-pane="canvas"] > main, .editor[data-pane="side"] > aside.right { display: block; }
+  .editor > main { padding: 14px 12px; }
+}

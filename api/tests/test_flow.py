@@ -254,3 +254,29 @@ def test_agent_flow_then_it_runs(lab):
     # without a project the agent explains instead of guessing
     pl = plan(t, w, "매주 일요일 밤 9시에 리포트 만들어줘")
     assert pl["steps"] == [] and "편집기" in pl["summary"]
+
+
+def test_scheduler_runs_inside_the_api_when_turned_on(monkeypatch):
+    import time as _t
+
+    from fastapi.testclient import TestClient
+
+    from studio.flow import scheduler
+    from studio.main import create_app
+
+    calls = []
+    monkeypatch.setattr(scheduler, "tick", lambda db: calls.append(1) or [])
+    monkeypatch.setenv("STUDIO_SCHEDULER", "1")
+    monkeypatch.setenv("STUDIO_SCHEDULER_EVERY", "0.05")
+    with TestClient(create_app()) as c:
+        assert c.get("/health").status_code == 200
+        _t.sleep(0.4)
+    assert len(calls) >= 2
+    n = len(calls)
+    _t.sleep(0.2)
+    assert len(calls) <= n + 1  # stopped with the app
+    monkeypatch.delenv("STUDIO_SCHEDULER")
+    calls.clear()
+    with TestClient(create_app()):
+        _t.sleep(0.2)
+    assert calls == []
