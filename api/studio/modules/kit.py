@@ -105,7 +105,8 @@ class ListIn(BaseModel):
 def crud(module: str, kind: str, label: str, Data: Type[BaseModel], *, student_may: str = "none",
          subject_field: Optional[str] = "student_id", read_roles=ALL, write_roles=None,
          sort_key: Optional[Callable[[Dict[str, Any]], Any]] = None,
-         on_create: Optional[Callable[[ToolContext, Record], None]] = None) -> Dict[str, Tool]:
+         on_create: Optional[Callable[[ToolContext, Record], None]] = None,
+         on_update: Optional[Callable[[ToolContext, Record], None]] = None) -> Dict[str, Tool]:
     """Returns {"create","update","delete","list","get"} tools for one record kind.
 
     `subject_field` names the field in Data that points at a student profile (stored as subject_id)."""
@@ -146,6 +147,8 @@ def crud(module: str, kind: str, label: str, Data: Type[BaseModel], *, student_m
             require(can_edit(ctx, None, sid, student_may=student_may), label)
             r.subject_id = sid
         before = R.update(ctx, r, merged, expected_version=d.version)
+        if on_update:
+            on_update(ctx, r)
         ctx.emit(f"{module}.{kind}_updated", id=str(r.id), changes=list(d.changes))
         return ToolResult(R.out(r), f"{eul(label)} 고쳐요.",
                           {"tool": "core.record_restore", "input": {"record_id": str(r.id), "version": before}})

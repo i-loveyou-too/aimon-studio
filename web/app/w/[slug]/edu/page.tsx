@@ -86,7 +86,7 @@ export default function EduPage({ params }: { params: Promise<{ slug: string }> 
               {picked.length > 0 && <button className="btn small" onClick={() => setTab("paper")}>고른 {picked.length}문항으로 학습지 →</button>}
             </div>
             <table className="tbl" data-testid="bank-table">
-              <thead><tr><th></th><th>문항</th><th>출처</th><th>단원</th><th>유형</th><th>정답</th><th>배점</th><th></th></tr></thead>
+              <thead><tr><th></th><th>문항</th><th>출처</th><th>단원</th><th>유형</th><th>정답</th><th>배점</th><th>난이도</th><th>태그</th><th>해설</th><th></th></tr></thead>
               <tbody>
                 {shown.map((i) => (
                   <tr key={i.id}>
@@ -102,6 +102,15 @@ export default function EduPage({ params }: { params: Promise<{ slug: string }> 
                     <td><InlineEdit value={i.answer} placeholder="정답" pen={!i.answer && i.form !== "essay"}
                       onSave={(v) => act("bank.item_update", { id: i.id, changes: { answer: v, answer_status: "verified" } })} /></td>
                     <td><InlineEdit value={String(i.points || "")} width={50} onSave={(v) => act("bank.item_update", { id: i.id, changes: { points: Number(v) || 0 } })} /></td>
+                    <td>
+                      <select className="field" name="difficulty" value={i.difficulty || 3} title="난이도 1~5" style={{ width: 70 }}
+                        onChange={(e) => act("bank.item_update", { id: i.id, changes: { difficulty: Number(e.target.value) } })}>
+                        {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{"★".repeat(n)}</option>)}
+                      </select>
+                    </td>
+                    <td><InlineEdit value={(i.tags || []).join(", ")} placeholder="쉼표로" width={110}
+                      onSave={(v) => act("bank.item_update", { id: i.id, changes: { tags: v.split(",").map((x) => x.trim()).filter(Boolean) } })} /></td>
+                    <td><SolutionCell slug={slug} item={i} setErr={setErr} onSave={(fid) => act("bank.item_update", { id: i.id, changes: { solution_file_id: fid } })} /></td>
                     <td><button className="btn ghost small" onClick={() => act("bank.item_delete", { id: i.id })}>지우기</button></td>
                   </tr>
                 ))}
@@ -216,6 +225,26 @@ function InlineEdit({ value, onSave, placeholder, width = 90, pen }: { value: st
   return <input className="field" value={v} placeholder={placeholder} style={{ width, borderColor: pen ? "var(--pen)" : undefined }}
     onChange={(e) => setV(e.target.value)} onBlur={() => v !== (value || "") && onSave(v)}
     onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />;
+}
+
+function SolutionCell({ slug, item, setErr, onSave }: { slug: string; item: any; setErr: (s: string) => void; onSave: (fid: string | null) => void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <span className="row small" style={{ gap: 4, whiteSpace: "nowrap" }} data-testid="solution">
+      {item.solution_file_id && <><a href={fileUrl(slug, item.solution_file_id)} target="_blank" rel="noreferrer">✓ 보기</a>
+        <button className="btn ghost small" title="해설 떼기" onClick={() => onSave(null)}>×</button></>}
+      <label className="btn ghost small" style={{ cursor: "pointer" }}>{busy ? "올리는 중…" : item.solution_file_id ? "바꾸기" : "올리기"}
+        <input type="file" accept="image/*,application/pdf" hidden onChange={async (e) => {
+          const f = e.target.files?.[0];
+          if (!f) return;
+          setBusy(true);
+          try { onSave((await upload(slug, f)).id); } catch (er: any) { setErr(er.message); }
+          setBusy(false);
+          e.target.value = "";
+        }} />
+      </label>
+    </span>
+  );
 }
 
 function AssignForm({ students, onAssign }: { students: any[]; onAssign: (ids: string[], due: string) => void }) {

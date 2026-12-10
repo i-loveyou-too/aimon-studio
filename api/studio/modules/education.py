@@ -132,7 +132,8 @@ def _item_on_create(ctx: ToolContext, r: Record) -> None:
 
 
 _bank = crud("bank", "item", "문항", ItemData, subject_field=None, write_roles=STAFF_ASSIST, read_roles=STAFF_ASSIST,
-             sort_key=lambda x: (x.get("source", ""), x.get("no") or 0), on_create=_item_on_create)
+             sort_key=lambda x: (x.get("source", ""), x.get("no") or 0), on_create=_item_on_create,
+             on_update=_item_on_create)
 
 
 class SearchIn(BaseModel):

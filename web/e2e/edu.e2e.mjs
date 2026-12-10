@@ -80,6 +80,18 @@ try {
     await inp.press("Enter");
     await page.getByText("문항을 고쳐요").first().waitFor();
   }
+  step("difficulty, tags and a solution file on the first item");
+  await rows.nth(0).locator("select[name=difficulty]").selectOption("4");
+  await page.getByText("문항을 고쳐요").first().waitFor();
+  const tagIn = rows.nth(0).getByPlaceholder("쉼표로");
+  await tagIn.fill("등차, 기본");
+  await tagIn.press("Enter");
+  await rows.nth(0).getByTestId("solution").locator("input[type=file]").setInputFiles({ name: "sol1.png", mimeType: "image/png", buffer: await questionPng("해설: a_2 = a_1 + 2 = 3") });
+  await rows.nth(0).getByTestId("solution").getByText("✓ 보기").waitFor();
+  const first = (await api(page, "bank.search", { tags: ["등차"] })).items;
+  assert.equal(first.length, 1);
+  assert.equal(first[0].difficulty, 4);
+  assert.ok(first[0].solution_file_id);
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${shots}/edu-bank.png` });
 
@@ -114,6 +126,9 @@ try {
   assert.match(await student.getByTestId("score").innerText(), /8점/);
   assert.equal(await student.locator(".mark.o").count(), 2);
   assert.equal(await student.locator(".mark", { hasText: "✗" }).count(), 1);
+  const sol = qs.first().getByRole("link", { name: "해설" });
+  await sol.waitFor();
+  assert.equal((await student.request.get(new URL(await sol.getAttribute("href"), BASE).href)).status(), 200);
   await student.screenshot({ path: `${shots}/edu-solved.png`, fullPage: true });
 
   step("the wrong one is queued for FIX");

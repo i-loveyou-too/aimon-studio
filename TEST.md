@@ -64,3 +64,4 @@ cd api && ../.venv/bin/pytest          # studio_test DB를 DROP SCHEMA 후 alemb
 | 2026-12-10 | web e2e 6종 (studio·agent·edu·flow·coach·platform) | 모두 E2E OK | |
 | 2026-12-10 | api 전체 (다듬기 후) | 85 passed | PDF 문항 벡터 합치기 테스트 추가, 조사 처리 |
 | 2026-12-10 | web e2e 6종 (flow에 노드 직접 편집 추가) | 모두 E2E OK | |
+| 2026-12-10 | api 전체 + e2e edu | 86 passed, E2E OK | 해설·태그·난이도 편집, 채점 뒤 학생 해설 열람 |

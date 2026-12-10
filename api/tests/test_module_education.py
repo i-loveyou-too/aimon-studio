@@ -334,3 +334,25 @@ def test_pdf_question_pages_are_merged_as_is(edu):
     pdf = PdfReader(io.BytesIO(t.get(f"/w/{w}/files/{r['output']['file_id']}").content))
     text = pdf.pages[0].extract_text()
     assert "ORIGINAL-QUESTION-PAGE-2" in text and "ORIGINAL-QUESTION-PAGE-1" not in text and "PDF 문항" in text
+
+
+def test_solution_tags_difficulty_edit_and_solution_after_grading(edu):
+    t, w, s = edu.t, edu.w, edu.s
+    items = make_items(t, w, 1)
+    it = items[0]
+    sol = upload(t, w, png(color=(240, 255, 240)), name="sol.png").json()
+    # a missing file is refused, a real one is kept; tags and difficulty are edited the same way
+    assert t.tool(w, "bank.item_update", {"id": it["id"], "changes": {"solution_file_id": "00000000-0000-0000-0000-000000000000"}}, ok=False).status_code == 404
+    up = t.out(w, "bank.item_update", {"id": it["id"], "changes": {"solution_file_id": sol["id"], "tags": ["킬러", "등비"], "difficulty": 5}})["output"]
+    assert up["solution_file_id"] == sol["id"] and up["tags"] == ["킬러", "등비"] and up["difficulty"] == 5
+    assert t.tool(w, "bank.item_update", {"id": it["id"], "changes": {"difficulty": 9}}, ok=False).status_code in (400, 422)
+    assert [x["id"] for x in t.out(w, "bank.search", {"tags": ["킬러"], "difficulty": 5})["output"]["items"]] == [it["id"]]
+    # the student sees the solution only after grading
+    p, a = assign(edu, items, [edu.yj["id"]])
+    aid = s.out(w, "solve.list")["output"]["items"][0]["id"]
+    assert not s.out(w, "solve.get", {"id": aid})["output"]["items"][0].get("solution_file_id")
+    assert s.get(f"/w/{w}/files/{sol['id']}").status_code in (403, 404)
+    s.out(w, "solve.submit", {"id": aid, "answers": {it["id"]: "3"}})
+    v = s.out(w, "solve.get", {"id": aid})["output"]
+    assert v["assignment"]["status"] == "graded" and v["items"][0]["solution_file_id"] == sol["id"]
+    assert s.get(f"/w/{w}/files/{sol['id']}").status_code == 200
