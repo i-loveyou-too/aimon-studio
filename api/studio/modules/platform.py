@@ -5,6 +5,7 @@ spec as rev 1 — through the same tools, in one atomic batch, undoable as one.
 """
 
 from __future__ import annotations
+from ..josa import eul, iga, euro, repr_q
 
 import copy
 import re
@@ -278,7 +279,7 @@ def project_from_template(ctx: ToolContext, d: StartIn) -> ToolResult:
     runs = [str(o.run_id) for o in outs if o.run_id]
     installed = [c.input["module_id"] for c in calls[:-1]]
     return ToolResult({"project": project, "installed": installed, "runs": runs},
-                      f"'{tname}'으로 '{d.name}'을(를) 만들어요." + (f" 모듈 {len(installed)}개를 켜요." if installed else ""),
+                      f"{euro(repr_q(tname))} {eul(repr_q(d.name))} 만들어요." + (f" 모듈 {len(installed)}개를 켜요." if installed else ""),
                       {"tool": "platform.undo_runs", "input": {"runs": runs}})
 
 

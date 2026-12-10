@@ -35,7 +35,7 @@ cd api && ../.venv/bin/pytest          # studio_test DB를 DROP SCHEMA 후 alemb
 
 ## 브라우저 e2e (web/e2e/flow.e2e.mjs)
 
-편집기 자동화 탭 → 레시피 '오답이 많으면 복습지'(2개) 켜기(rev 2, 노드 표시) → 실제 채점(2개 틀림) → 실행 기록에 PATCH 2문항, 학생 과제 2개 → 에이전트 "매주 일요일 밤 9시에 리포트 만들어서 학부모한테 공유해줘"(rev 3) → 지금 실행 → 공유 단계 승인 대기 → 승인 → 리포트 공유됨. 스크린샷 flow-panel / flow-approved.png
+편집기 자동화 탭 → 레시피 '오답이 많으면 복습지'(2개) 켜기(rev 2, 노드 표시) → 실제 채점(2개 틀림) → 실행 기록에 PATCH 2문항, 학생 과제 2개 → 에이전트 "매주 일요일 밤 9시에 리포트 만들어서 학부모한테 공유해줘"(rev 3) → 지금 실행 → 공유 단계 승인 대기 → 승인 → 리포트 공유됨. 스크린샷 flow-panel / flow-approved.png. 이어서 노드 직접 편집: 빈 자동화 만들기(rev 4) → 단계 추가 '메모 만들기'(도구 입력 폼, rev 5) → '체크리스트 만들기'(rev 6) → ↑로 순서 변경(rev 7) → × 빼기(rev 8) → 시작 조건을 '정해진 시간에'로(rev 9, 매주 일요일 21:00) → 지금 실행 → 체크리스트 1개 생김. 스크린샷 flow-nodes.png
 
 ## 브라우저 e2e (web/e2e/coach.e2e.mjs)
 
@@ -62,3 +62,5 @@ cd api && ../.venv/bin/pytest          # studio_test DB를 DROP SCHEMA 후 alemb
 | 2026-12-10 | web e2e studio·agent·edu·flow·coach | 다섯 다 E2E OK | |
 | 2026-12-10 | api 전체 (1~8단계) | 84 passed | platform |
 | 2026-12-10 | web e2e 6종 (studio·agent·edu·flow·coach·platform) | 모두 E2E OK | |
+| 2026-12-10 | api 전체 (다듬기 후) | 85 passed | PDF 문항 벡터 합치기 테스트 추가, 조사 처리 |
+| 2026-12-10 | web e2e 6종 (flow에 노드 직접 편집 추가) | 모두 E2E OK | |

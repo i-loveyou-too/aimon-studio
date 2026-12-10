@@ -1,6 +1,7 @@
 """FLOW module: run, watch and approve automations. The automations themselves live in spec.flows."""
 
 from __future__ import annotations
+from ..josa import eul, iga, euro, repr_q
 
 from typing import Any, Dict, Literal, Optional
 from uuid import UUID
@@ -25,7 +26,7 @@ def flow_run(ctx: ToolContext, d: RunIn) -> ToolResult:
     if f is None:
         raise ToolError("그런 자동화가 없어요.", code="not_found", status=404)
     if ctx.dry_run:  # preview: say what would happen, run nothing
-        return ToolResult({"flow_id": f["id"], "steps": [s["tool"] for s in f.get("steps", [])]}, f"'{f['name']}'을(를) 실행해요.")
+        return ToolResult({"flow_id": f["id"], "steps": [s["tool"] for s in f.get("steps", [])]}, f"{eul(repr_q(f['name']))} 실행해요.")
     r = engine.start(ctx.db, ctx.workspace_id, p, rev, f, "manual", started_by=ctx.actor_id, depth=ctx.flow_depth + 1)
     return ToolResult(engine.run_out(r), _say(r))
 
@@ -91,7 +92,7 @@ def flow_reject(ctx: ToolContext, d: IdIn) -> ToolResult:
     r.status = "rejected"
     r.waiting = None
     r.finished_at = engine.now_utc()
-    return ToolResult(engine.run_out(r), f"'{title}'을(를) 하지 않기로 했어요.")
+    return ToolResult(engine.run_out(r), f"{eul(repr_q(title))} 하지 않기로 했어요.")
 
 
 class NoIn(BaseModel):

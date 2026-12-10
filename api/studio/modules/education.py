@@ -7,6 +7,7 @@ Copyright: items carry `rights`; `internal` items (평가원·교육청 원본) 
 """
 
 from __future__ import annotations
+from ..josa import eul, iga, euro, repr_q
 
 import io
 import re
@@ -404,7 +405,7 @@ def solve_assign(ctx: ToolContext, d: AssignIn) -> ToolResult:
         r = R.create(ctx, "solve", "assignment", data, subject_id=sid)
         made.append(r)
         ctx.emit("solve.assigned", id=str(r.id), subject_id=str(sid), paper_id=str(paper.id))
-    return ToolResult({"assignments": [R.out(r) for r in made]}, f"'{paper.data['title']}'을(를) {len(made)}명에게 내줘요.",
+    return ToolResult({"assignments": [R.out(r) for r in made]}, f"{eul(repr_q(paper.data['title']))} {len(made)}명에게 내줘요.",
                       {"tool": "solve.unassign", "input": {"ids": [str(r.id) for r in made]}})
 
 

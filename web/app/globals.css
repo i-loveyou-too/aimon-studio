@@ -175,3 +175,4 @@ ol.today li.urgent .tx a, ol.today li.urgent .tx { text-decoration: underline; t
 .tpl:hover { border-color: var(--ink); }
 .tpl.on { border-color: var(--ink); box-shadow: 3px 3px 0 var(--ink); }
 .meter { display: grid; grid-template-columns: 110px 1fr 90px; gap: 8px; align-items: center; font-size: 0.8125rem; margin: 4px 0; }
+ol.nodes .node.add { border-style: dashed; border-color: var(--line); background: #fff; }

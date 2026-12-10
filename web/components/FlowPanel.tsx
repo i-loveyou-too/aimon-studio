@@ -39,6 +39,8 @@ export default function FlowPanel({ slug, pid, spec, registry, installed, apply,
   const [runs, setRuns] = useState<any[]>([]);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
+  const flowTools = useMemo(() => registry.filter((m) => m.core ? !["core", "flow", "platform"].includes(m.id) : installed.has(m.id)).flatMap((m) => m.tools.filter((t) => t.flow && t.risk !== "read").map((t) => ({ ...t, moduleTitle: m.title }))), [registry, installed]);
+  const events = useMemo(() => registry.filter((m) => installed.has(m.id)).flatMap((m) => m.events), [registry, installed]);
   const toolTitle = useMemo(() => Object.fromEntries(registry.flatMap((m) => m.tools.map((t) => [t.name, t.title]))), [registry]);
 
   const loadRuns = useCallback(async () => {
@@ -89,14 +91,29 @@ export default function FlowPanel({ slug, pid, spec, registry, installed, apply,
             </label>
           </div>
           <ol className="nodes">
-            <li className="node trig">{trig(f.trigger)}</li>
-            {f.steps.map((s: any) => (
-              <li key={s.id} className="node">
-                {s.for_each ? <span className="muted small">{s.for_each === "students.active" ? "재원생마다 " : "각각 "}</span> : null}
-                {toolTitle[s.tool] || s.tool}
-                {s.when ? <div className="muted small">조건: {whenKo(s.when)}</div> : null}
+            <li className="node trig"><TriggerEdit flow={f} events={events} onSave={(t) => apply([{ op: "replace", path: `/flows/${i}/trigger`, value: t }], `자동화 시작 조건 변경: ${f.name}`)} /></li>
+            {f.steps.map((s: any, j: number) => (
+              <li key={s.id} className="node" data-testid="node">
+                <div className="spread">
+                  <span>{s.for_each ? <span className="muted small">{s.for_each === "students.active" ? "재원생마다 " : "각각 "}</span> : null}{toolTitle[s.tool] || s.tool}</span>
+                  <span className="row" style={{ gap: 2 }}>
+                    <button className="btn ghost small" title="위로" disabled={j === 0 || busy} onClick={() => apply([{ op: "move", from: `/flows/${i}/steps/${j}`, path: `/flows/${i}/steps/${j - 1}` }], "자동화 단계 순서 변경")}>↑</button>
+                    <button className="btn ghost small" title="아래로" disabled={j === f.steps.length - 1 || busy} onClick={() => apply([{ op: "move", from: `/flows/${i}/steps/${j}`, path: `/flows/${i}/steps/${j + 1}` }], "자동화 단계 순서 변경")}>↓</button>
+                    <button className="btn ghost small" title="빼기" disabled={busy} onClick={() => apply([{ op: "remove", path: `/flows/${i}/steps/${j}` }], `자동화 단계 빼기: ${toolTitle[s.tool] || s.tool}`)}>×</button>
+                  </span>
+                </div>
+                <WhenEdit value={s.when || ""} onSave={(v) => apply([{ op: s.when !== undefined && s.when !== null ? "replace" : "add", path: `/flows/${i}/steps/${j}/when`, value: v || null }], "자동화 조건 변경")} />
               </li>
             ))}
+            <li className="node add"><StepAdd tools={flowTools} onAdd={(tool, input) => {
+              const mod = tool.split(".")[0];
+              const ops: Op[] = [];
+              if (!spec.modules[mod] && !registry.find((m) => m.id === mod)?.core) ops.push({ op: "add", path: `/modules/${mod}`, value: { settings: {} } });
+              let n = f.steps.length + 1;
+              while (f.steps.some((x: any) => x.id === `s${n}`)) n++;
+              ops.push({ op: "add", path: `/flows/${i}/steps/-`, value: { id: `s${n}`, tool, input } });
+              return apply(ops, `자동화 단계 추가: ${toolTitle[tool] || tool}`);
+            }} /></li>
           </ol>
           <div className="row">
             <button className="btn small" onClick={() => call("flow.run", { project_id: pid, flow_id: f.id })}>지금 실행</button>
@@ -106,6 +123,11 @@ export default function FlowPanel({ slug, pid, spec, registry, installed, apply,
       ))}
       {!spec.flows.length && <p className="muted small">아직 자동화가 없어요. 아래 레시피로 시작해 보세요.</p>}
 
+      <button className="btn small" disabled={busy} onClick={() => {
+        let n = spec.flows.length + 1;
+        while (spec.flows.some((f) => f.id === `flow-${n}`)) n++;
+        apply([{ op: "add", path: "/flows/-", value: { id: `flow-${n}`, name: `새 자동화 ${n}`, enabled: false, trigger: { kind: "manual" }, steps: [] } }], "빈 자동화 추가");
+      }}>빈 자동화 만들기</button>
       <div className="rule" />
       <h3>레시피로 추가</h3>
       <select className="field" value={pick} onChange={(e) => setPick(e.target.value)} data-testid="recipe">
@@ -134,6 +156,55 @@ export default function FlowPanel({ slug, pid, spec, registry, installed, apply,
         </div>
       ))}
       {!runs.length && <p className="muted small">아직 실행된 적이 없어요.</p>}
+    </div>
+  );
+}
+
+function WhenEdit({ value, onSave }: { value: string; onSave: (v: string) => void }) {
+  const [v, setV] = useState(value);
+  useEffect(() => setV(value), [value]);
+  return (
+    <input className="field small" style={{ marginTop: 4, fontSize: "0.75rem", padding: "3px 6px" }} value={v} placeholder="조건 (예: len(event.wrong) >= 3) — 비우면 항상"
+      title={value ? whenKo(value) : ""} onChange={(e) => setV(e.target.value)} onBlur={() => v !== value && onSave(v.trim())}
+      onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
+  );
+}
+
+function TriggerEdit({ flow, events, onSave }: { flow: any; events: string[]; onSave: (t: any) => void }) {
+  const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState(flow.trigger.kind);
+  const [ev, setEv] = useState(flow.trigger.event || events[0] || "");
+  const [cron, setCron] = useState(flow.trigger.cron || "0 21 * * 0");
+  if (!open) return <span style={{ cursor: "pointer" }} onClick={() => setOpen(true)} title="눌러서 바꾸기">{trig(flow.trigger)}</span>;
+  return (
+    <div className="col" style={{ gap: 4 }}>
+      <select className="field" value={kind} onChange={(e) => setKind(e.target.value)}>
+        <option value="manual">직접 실행할 때</option><option value="event">무슨 일이 생기면</option><option value="schedule">정해진 시간에</option>
+      </select>
+      {kind === "event" && <select className="field" value={ev} onChange={(e) => setEv(e.target.value)}>{events.map((x) => <option key={x} value={x}>{EVENT_KO[x] || x}</option>)}</select>}
+      {kind === "schedule" && <input className="field" value={cron} onChange={(e) => setCron(e.target.value)} placeholder="분 시 일 월 요일 (예: 0 21 * * 0)" />}
+      {kind === "schedule" && <span className="muted small">{describeCron(cron)}</span>}
+      <div className="row">
+        <button className="btn small primary" onClick={() => { setOpen(false); onSave(kind === "event" ? { kind, event: ev } : kind === "schedule" ? { kind, cron } : { kind }); }}>저장</button>
+        <button className="btn ghost small" onClick={() => setOpen(false)}>취소</button>
+      </div>
+    </div>
+  );
+}
+
+function StepAdd({ tools, onAdd }: { tools: any[]; onAdd: (tool: string, input: any) => Promise<void> }) {
+  const [name, setName] = useState("");
+  const t = tools.find((x) => x.name === name);
+  return (
+    <div className="col" style={{ gap: 4 }}>
+      <select className="field" value={name} onChange={(e) => setName(e.target.value)} data-testid="step-tool">
+        <option value="">+ 단계 추가…</option>
+        {tools.map((x) => <option key={x.name} value={x.name}>{x.moduleTitle} · {x.title}</option>)}
+      </select>
+      {t && <>
+        <p className="muted small">값 칸에 {"{{event.subject_id}}"}, {"{{today}}"}, {"{{days_ago_6}}"} 같은 자리표시를 쓸 수 있어요.</p>
+        <SchemaForm key={t.name} schema={t.input_schema} value={{}} fresh submitLabel="단계 넣기" onSave={async (v) => { await onAdd(t.name, v); setName(""); }} />
+      </>}
     </div>
   );
 }

@@ -78,7 +78,7 @@ try {
     const inp = rows.nth(i).getByPlaceholder("정답");
     await inp.fill(a);
     await inp.press("Enter");
-    await page.getByText("문항을(를) 고쳐요").first().waitFor();
+    await page.getByText("문항을 고쳐요").first().waitFor();
   }
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${shots}/edu-bank.png` });

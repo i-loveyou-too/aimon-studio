@@ -84,6 +84,39 @@ try {
   assert.equal(reps.length, 1);
   assert.ok(reps[0].published_at);
   await page.screenshot({ path: `${shots}/flow-approved.png` });
+
+  step("node editing: blank automation → add steps from tool forms → reorder → remove → change trigger → run");
+  await panel.getByRole("button", { name: "빈 자동화 만들기" }).click();
+  const blank = panel.locator(".flow-card", { hasText: "새 자동화" });
+  await blank.waitFor();
+  const rev = (n) => page.getByTestId("rev").filter({ hasText: `rev ${n}` }).waitFor();
+  await rev(4);
+  await blank.getByTestId("step-tool").selectOption("memo.memo_create");
+  await blank.locator("[name=body]").fill("{{today}} 점검 메모");
+  await blank.getByRole("button", { name: "단계 넣기" }).click();
+  await blank.getByTestId("node").filter({ hasText: "메모 만들기" }).waitFor();
+  await rev(5);
+  await blank.getByTestId("step-tool").selectOption("checklist.list_create");
+  await blank.locator("[name=title]").fill("주간 점검");
+  await blank.getByRole("button", { name: "단계 넣기" }).click();
+  await blank.getByTestId("node").nth(1).filter({ hasText: "체크리스트 만들기" }).waitFor();
+  await rev(6);
+  await blank.getByTestId("node").nth(1).getByTitle("위로").click();
+  await blank.getByTestId("node").first().filter({ hasText: "체크리스트 만들기" }).waitFor();
+  await rev(7);
+  await blank.getByTestId("node").nth(1).getByTitle("빼기").click();
+  await page.waitForFunction(() => [...document.querySelectorAll(".flow-card")].some((c) => c.textContent.includes("새 자동화") && c.querySelectorAll("[data-testid=node]").length === 1));
+  await rev(8);
+  await blank.getByText("직접 실행할 때").click();
+  await blank.locator("select").first().selectOption("schedule");
+  await blank.getByRole("button", { name: "저장", exact: true }).click();
+  await blank.getByText(/매주 일요일 21:00/).waitFor();
+  const before = (await api(page, "checklist.list_list", {})).items.length;
+  await blank.getByRole("button", { name: "지금 실행" }).click();
+  let after = before;
+  for (let k = 0; k < 20 && after === before; k++) { await page.waitForTimeout(250); after = (await api(page, "checklist.list_list", {})).items.length; }
+  assert.equal(after, before + 1);
+  await page.screenshot({ path: `${shots}/flow-nodes.png` });
   console.log("E2E OK");
 } catch (e) {
   console.error("FAILED:", e.message.split("\n").slice(0, 4).join(" | "));

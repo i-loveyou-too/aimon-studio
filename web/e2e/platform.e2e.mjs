@@ -63,7 +63,7 @@ try {
   await tpb.locator(".tpl", { hasText: `림쌤 관리반 ${id}` }).click();
   await tpb.locator('input[name="slug"]').fill("copy");
   await tpb.getByRole("button", { name: "이 템플릿으로 시작" }).click();
-  await b.getByText(/으로 .*을\(를\) 만들어요/).waitFor();
+  await b.getByText(/으?로 .*[을를] 만들어요/).waitFor();
   await b.locator(".sheet", { hasText: `림쌤 관리반 ${id}` }).getByRole("link", { name: "편집" }).waitFor();
 
   step("undo the start from the toast: project archived");

@@ -26,14 +26,14 @@ export default function SchemaForm({ schema, value, onSave, saving, submitLabel,
         const set = (x: any) => setDraft({ ...draft, [k]: x });
         if (s.enum) return (
           <label key={k} className="lbl">{label}
-            <select className="field" value={v} onChange={(e) => set(e.target.value)}>
+            <select className="field" name={k} value={v} onChange={(e) => set(e.target.value)}>
               {s.enum.map((o: string) => <option key={o} value={o}>{o}</option>)}
             </select>
           </label>
         );
         if (s.type === "array") return (
           <label key={k} className="lbl">{label}
-            <input className="field" value={Array.isArray(v) ? v.join(", ") : v} placeholder="쉼표로 나눠 적기"
+            <input className="field" name={k} value={Array.isArray(v) ? v.join(", ") : v} placeholder="쉼표로 나눠 적기"
               onChange={(e) => set(e.target.value.split(",").map((x) => x.trim()).filter(Boolean))} />
           </label>
         );
@@ -42,13 +42,13 @@ export default function SchemaForm({ schema, value, onSave, saving, submitLabel,
         );
         if (s.type === "integer" || s.type === "number") return (
           <label key={k} className="lbl">{label}
-            <input className="field" type="number" min={s.minimum} max={s.maximum} value={v}
+            <input className="field" name={k} type="number" min={s.minimum} max={s.maximum} value={v}
               onChange={(e) => set(e.target.value === "" ? undefined : Number(e.target.value))} />
           </label>
         );
         return (
           <label key={k} className="lbl">{label}
-            <input className="field" type={s.format === "date" ? "date" : "text"} maxLength={s.maxLength} value={v}
+            <input className="field" name={k} type={s.format === "date" ? "date" : "text"} maxLength={s.maxLength} value={v}
               onChange={(e) => set(e.target.value)} />
           </label>
         );

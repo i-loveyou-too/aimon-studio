@@ -5,6 +5,7 @@ lessons on the calendar with D-day, the teacher's private memo never shown to st
 """
 
 from __future__ import annotations
+from ..josa import eul, iga, euro, repr_q
 
 import datetime as dt
 from datetime import date, datetime, timedelta, timezone
@@ -255,7 +256,7 @@ def calendar_event_move(ctx: ToolContext, d: MoveIn) -> ToolResult:
     before = R.update(ctx, r, data)
     ctx.emit("calendar.event_moved", id=str(r.id), before=r.data.get("starts_at"), after=data["starts_at"])
     k = new_s.astimezone(KST)
-    return ToolResult(R.out(r), f"'{r.data['title']}'을(를) {k.month}/{k.day} {k.hour:02d}:{k.minute:02d}(으)로 옮겨요.",
+    return ToolResult(R.out(r), f"{eul(repr_q(r.data['title']))} {k.month}/{k.day} {k.hour:02d}:{k.minute:02d}로 옮겨요.",
                       {"tool": "core.record_restore", "input": {"record_id": str(r.id), "version": before}})
 
 

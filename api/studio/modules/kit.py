@@ -9,6 +9,7 @@ Access model
 """
 
 from __future__ import annotations
+from ..josa import eul, iga, euro, repr_q
 
 from typing import Any, Callable, Dict, List, Optional, Type
 from uuid import UUID
@@ -132,7 +133,7 @@ def crud(module: str, kind: str, label: str, Data: Type[BaseModel], *, student_m
         if on_create:
             on_create(ctx, r)
         ctx.emit(f"{module}.{kind}_created", id=str(r.id), subject_id=str(sid) if sid else None)
-        return ToolResult(R.out(r), f"{label}을(를) 만들어요.",
+        return ToolResult(R.out(r), f"{eul(label)} 만들어요.",
                           {"tool": f"{module}.{kind}_delete", "input": {"id": str(r.id)}})
 
     def update(ctx: ToolContext, d: BaseModel) -> ToolResult:
@@ -146,7 +147,7 @@ def crud(module: str, kind: str, label: str, Data: Type[BaseModel], *, student_m
             r.subject_id = sid
         before = R.update(ctx, r, merged, expected_version=d.version)
         ctx.emit(f"{module}.{kind}_updated", id=str(r.id), changes=list(d.changes))
-        return ToolResult(R.out(r), f"{label}을(를) 고쳐요.",
+        return ToolResult(R.out(r), f"{eul(label)} 고쳐요.",
                           {"tool": "core.record_restore", "input": {"record_id": str(r.id), "version": before}})
 
     def delete(ctx: ToolContext, d: IdIn) -> ToolResult:
@@ -154,7 +155,7 @@ def crud(module: str, kind: str, label: str, Data: Type[BaseModel], *, student_m
         require(can_see(ctx, r) and can_edit(ctx, r, r.subject_id, student_may="own" if student_may != "none" else "none"), label)
         before = R.delete(ctx, r)
         ctx.emit(f"{module}.{kind}_deleted", id=str(r.id))
-        return ToolResult({"id": str(r.id)}, f"{label}을(를) 지워요.",
+        return ToolResult({"id": str(r.id)}, f"{eul(label)} 지워요.",
                           {"tool": "core.record_restore", "input": {"record_id": str(r.id), "version": before}})
 
     def listing(ctx: ToolContext, d: ListIn) -> ToolResult:

@@ -22,6 +22,10 @@ export default function WorkspacePage({ params }: { params: Promise<{ slug: stri
   const [students, setStudents] = useState<any[]>([]);
   const [runs, setRuns] = useState<any[]>([]);
   const [usage, setUsage] = useState<any>(null);
+  const [titles, setTitles] = useState<Record<string, string>>({});
+  useEffect(() => {
+    get<any>("/registry").then((r) => setTitles(Object.fromEntries(r.modules.flatMap((m: any) => m.tools.map((t: any) => [t.name, t.title]))))).catch(() => {});
+  }, []);
   const [showTpl, setShowTpl] = useState(false);
   const [toast, setToast] = useState<ToastMsg>(null);
   const [err, setErr] = useState("");
@@ -198,7 +202,7 @@ export default function WorkspacePage({ params }: { params: Promise<{ slug: stri
           <div className="sheet">
             {runs.map((r) => (
               <div key={r.id} className="spread hist-item">
-                <span><span className={r.status === "failed" ? "x-mark" : r.status === "undone" ? "muted" : "check"}>{r.status === "failed" ? "×" : r.status === "undone" ? "↺" : "✓"}</span> {r.tool} <span className="muted">{r.actor} · {r.via} · {new Date(r.at).toLocaleString("ko-KR")}</span></span>
+                <span><span className={r.status === "failed" ? "x-mark" : r.status === "undone" ? "muted" : "check"}>{r.status === "failed" ? "×" : r.status === "undone" ? "↺" : "✓"}</span> {titles[r.tool] || r.tool} <span className="muted">{r.actor} · {({ ui: "화면", agent: "AI", flow: "자동화", api: "API", system: "시스템" } as Record<string, string>)[r.via] || r.via} · {new Date(r.at).toLocaleString("ko-KR")}</span></span>
                 {r.undoable && <button className="btn ghost small" onClick={async () => { await undo(slug, r.id); load(); }}>되돌리기</button>}
               </div>
             ))}

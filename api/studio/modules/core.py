@@ -4,6 +4,7 @@ Everything the Studio UI does (and everything the agent may do) to a system goes
 """
 
 from __future__ import annotations
+from ..josa import eul, iga, euro, repr_q
 
 from typing import Any, Dict, List, Literal, Optional
 from uuid import UUID
@@ -252,7 +253,7 @@ def module_install(ctx: ToolContext, d: ModuleInstallIn) -> ToolResult:
     inst = installed_modules(ctx)
     missing = [x for x in m.depends_on if x not in inst and not _module(x).core]
     if missing:
-        raise ToolError(f"{m.title}을(를) 쓰려면 먼저 {', '.join(missing)} 모듈을 켜야 해요.", code="missing_dependency")
+        raise ToolError(f"{eul(m.title)} 쓰려면 먼저 {', '.join(missing)} 모듈을 켜야 해요.", code="missing_dependency")
     settings = _settings(m.id, d.settings)
     row = ctx.db.execute(select(ModuleInstall).where(ModuleInstall.workspace_id == ctx.workspace_id,
                                                      ModuleInstall.module_id == m.id)).scalar_one_or_none()
@@ -277,7 +278,7 @@ def module_uninstall(ctx: ToolContext, d: ModuleIn) -> ToolResult:
         raise ToolError("켜져 있지 않아요.", code="not_found", status=404)
     users = [x.title for x in registry.modules.values() if m.id in x.depends_on and x.id in inst]
     if users:
-        raise ToolError(f"{', '.join(users)}이(가) 이 모듈을 쓰고 있어요.", code="in_use")
+        raise ToolError(f"{iga(', '.join(users))} 이 모듈을 쓰고 있어요.", code="in_use")
     row.enabled = False
     return ToolResult({"module_id": m.id}, f"{m.title} 모듈을 꺼요. 데이터는 남아 있어요.",
                       {"tool": "core.module_install", "input": {"module_id": m.id, "settings": row.settings}})
