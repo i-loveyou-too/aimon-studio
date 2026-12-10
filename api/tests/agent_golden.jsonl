@@ -1,0 +1,16 @@
+{"text": "고2 김하늘 학생 추가해줘", "tools": ["students.student_create"], "check": {"0.name": "김하늘", "0.grade": "고2"}}
+{"text": "윤지 휴원 처리해줘", "tools": ["students.set_status"], "check": {"0.status": "paused"}}
+{"text": "주리 퇴원 처리", "tools": ["students.set_status"], "check": {"0.status": "left"}}
+{"text": "윤지 내일 7시 수업 추가", "tools": ["calendar.event_create"], "check": {"0.kind": "lesson", "0.starts_at": "2027-01-05T19:00:00+09:00", "0.ends_at": "2027-01-05T21:00:00+09:00"}}
+{"text": "주리 1월 15일 오후 3시 30분 모의고사", "tools": ["calendar.event_create"], "check": {"0.kind": "exam", "0.starts_at": "2027-01-15T15:30:00+09:00"}}
+{"text": "다음 주 수요일 오전 10시 상담 일정 잡아줘", "tools": ["calendar.event_create"], "check": {"0.starts_at": "2027-01-13T10:00:00+09:00"}}
+{"text": "윤지 수업 모레 8시로 옮겨줘", "tools": ["calendar.event_move"], "check": {"0.starts_at": "2027-01-06T20:00:00+09:00"}}
+{"text": "윤지 숙제: 올림포스 82~86쪽, 오답노트 정리, 모의고사 1회", "tools": ["checklist.list_create"], "check": {"0.items.2.text": "모의고사 1회"}}
+{"text": "메모: 다음 주 시험 범위 수열까지", "tools": ["core.module_install", "memo.memo_create"], "check": {"1.body": "다음 주 시험 범위 수열까지"}}
+{"text": "하루 목표 공부 시간 3시간으로 해줘", "tools": ["core.module_install", "core.module_configure"], "check": {"1.settings.daily_goal_minutes": 180}}
+{"text": "학생용 페이지 만들어줘", "tools": ["core.module_install", "core.spec_patch"], "spec_blocks": {"student": ["checklist.today", "calendar.agenda", "timer.study", "calendar.dday"]}}
+{"text": "학부모 화면 만들어서 일정이랑 공부 시간 보여줘", "tools": ["core.module_install", "core.spec_patch"], "spec_blocks": {"parent": ["calendar.agenda", "timer.week"]}}
+{"text": "홈에 학생 명단이랑 달력 추가해줘", "tools": ["core.spec_patch"], "spec_blocks": {"teacher": ["students.roster", "calendar.month"]}}
+{"text": "모눈 종이에 파란 펜으로 바꿔줘", "tools": ["core.spec_patch"], "spec_theme": {"paper": "grid", "accent": "#1f5fbf"}}
+{"text": "제목을 상승수학 고2반으로 바꿔줘", "tools": ["core.spec_patch"], "spec_title": "상승수학 고2반"}
+{"text": "메모 모듈 켜줘", "tools": ["core.module_install"], "check": {"0.module_id": "memo"}}

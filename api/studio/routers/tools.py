@@ -82,6 +82,24 @@ def undo_run(run_id: UUID, ctx: ToolContext = Depends(workspace_ctx)):
         return err(e)
 
 
+class UndoManyIn(BaseModel):
+    run_ids: List[UUID] = Field(min_length=1, max_length=50)
+
+
+@router.post("/runs/undo")
+def undo_many(d: UndoManyIn, ctx: ToolContext = Depends(workspace_ctx)):
+    """Undo several runs (e.g. one agent plan) newest first, all or nothing."""
+    try:
+        sp = ctx.db.begin_nested()
+        outs = [rt.undo(ctx, rid) for rid in reversed(d.run_ids)]
+        sp.commit()
+        ctx.db.commit()
+        return {"results": [_out(o) for o in outs]}
+    except ToolError as e:
+        ctx.db.rollback()
+        return err(e)
+
+
 @router.get("/runs")
 def list_runs(limit: int = 50, ctx: ToolContext = Depends(workspace_ctx)):
     if ctx.role not in ("owner", "teacher"):

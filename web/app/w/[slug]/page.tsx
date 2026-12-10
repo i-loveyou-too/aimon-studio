@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
+import AgentBox from "@/components/AgentBox";
 import TopBar from "@/components/TopBar";
 import Toast, { type ToastMsg } from "@/components/Toast";
 import { get, tool, undo, type ToolOut } from "@/lib/api";
@@ -53,6 +54,7 @@ export default function WorkspacePage({ params }: { params: Promise<{ slug: stri
       <div className="wrap stack">
         <div className="spread"><h1>{ws.name}</h1><span className="tag">{ROLE[ws.role]}</span></div>
         {err && <p className="err">{err}</p>}
+        {["owner", "teacher", "assistant", "student"].includes(ws.role) && <AgentBox ws={slug} onDone={load} />}
 
         <h2>프로젝트</h2>
         <div className="sheet">

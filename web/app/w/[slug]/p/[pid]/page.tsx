@@ -2,6 +2,7 @@
 // Studio editor: every action here becomes a JSON Patch sent to core.spec_patch (same path as the agent).
 import Link from "next/link";
 import { use, useCallback, useEffect, useMemo, useState } from "react";
+import AgentBox from "@/components/AgentBox";
 import SchemaForm from "@/components/SchemaForm";
 import SiteView from "@/components/SiteView";
 import Toast, { type ToastMsg } from "@/components/Toast";
@@ -151,6 +152,13 @@ export default function Editor({ params }: { params: Promise<{ slug: string; pid
         </aside>
 
         <main className={mode === "preview" ? "" : "grid-paper"}>
+          <div style={{ marginBottom: 14 }}>
+            <AgentBox ws={slug} projectId={pid} pageId={pg.id} compact onDone={async () => {
+              await load();
+              const cat = (await tool(slug, "core.module_catalog")).output.modules;
+              setInstalled(new Set(cat.filter((m: any) => m.installed).map((m: any) => m.id)));
+            }} />
+          </div>
           {err && <p className="err" style={{ marginBottom: 10 }}>{err}</p>}
           {mode === "preview" ? <SiteView spec={spec} page={pg} ws={slug} role="teacher" /> : (
             <>

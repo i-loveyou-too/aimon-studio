@@ -61,13 +61,13 @@ class Outcome:
     events: List[Dict[str, Any]] = field(default_factory=list)
 
 
-def _check(t: Tool, ctx: ToolContext, raw: Dict[str, Any]):
+def _check(t: Tool, ctx: ToolContext, raw: Dict[str, Any], *, module: bool = True):
     if ctx.role not in t.roles:
         raise Forbidden(t.name, ctx.role)
     if ctx.via == "flow" and not t.flow:
         raise ToolError(f"'{t.name}'은(는) 자동화에서 쓸 수 없어요.", code="not_flow_tool", status=403)
     mod = registry.modules.get(t.module)
-    if mod is not None and not mod.core:
+    if module and mod is not None and not mod.core:
         from ..models import ModuleInstall
         from sqlalchemy import select
 
@@ -117,7 +117,7 @@ def execute(ctx: ToolContext, calls: List[Call], *, approved: bool = False, note
     db: Session = ctx.db
     tools = [registry.tool(c.tool) for c in calls]
     for t, c in zip(tools, calls):
-        _check(t, ctx, c.input)
+        _check(t, ctx, c.input, module=False)  # a module may be turned on by an earlier call in the same batch
         if needs_approval(t, ctx.via) and not approved:
             raise NeedsApproval(t.name)
 

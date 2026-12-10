@@ -120,7 +120,17 @@ API: `POST /w/{slug}/tools/{name} {input, approved, preview}`, `POST /w/{slug}/b
 - 편집기: 팔레트(레지스트리 블록 중 페이지 audience에 맞고 켜진 모듈) → 드래그/클릭 → `lib/patch.ts`가 JSON Patch 생성 → `core.spec_patch(base_rev)`. 블록 props 폼은 레지스트리의 props JSON Schema로 자동 생성(`SchemaForm`). 토스트 되돌리기 = `/runs/{id}/undo`. 이력에서 "이 버전으로" = `core.spec_restore`. 게시는 확인 대화상자 후 `approved=true`.
 - 블록 렌더러(`components/blocks.tsx`)는 블록의 data_tool(read 도구)로 데이터를 읽고, 체크·타이머·메모 추가 같은 동작도 실제 도구를 호출한다. 편집기·미리보기·역할별 화면·공개 페이지가 같은 렌더러(`SiteView`)를 쓴다.
 
-## 에이전트 설계 (4단계 예정, 요약)
+## 에이전트 (4단계, 구현됨)
+
+- `agent/parse.py`: 학생 이름(기존 assist_parse 이식, 성 없이 이름만 + 조사), 날짜(오늘/내일/모레, 요일, 다음 주, M월 D일, M/D), 시간(오전/오후/저녁, 반, 분, 숫자만 1~8시는 오후), 색 이름.
+- `agent/planner.py`: 규칙 순서 — 모듈 켜기/끄기 → 학생 상태 → 학생 등록 → 일정 옮기기 → 일정 추가 → 체크리스트 → 메모 → 타이머 목표 → 테마 → 제목 → 페이지 만들기(+기본 블록) → 블록 추가/빼기. 필요한 모듈은 `core.module_install`을 계획 앞에 자동으로 넣는다(의존 순서). 화면 변경은 하나의 `core.spec_patch`로 모은다. 모호한 학생은 질문(questions)으로 돌려준다.
+- `agent/llm.py`: 규칙이 못 알아들을 때만. `STUDIO_LLM=anthropic` + 자격 증명이 있을 때 Claude(`claude-opus-5-5`, structured output JSON, server-side fallback)에 레지스트리 도구 목록·현재 spec·명단을 주고 도구 호출만 제안받는다. 없는 도구는 버린다. 제안도 같은 미리보기·권한 검사를 거친다.
+- API: `POST /w/{slug}/agent/plan {text, project_id?, page_id?}` → 단계 + 실제 미리보기 결과 + 막히는 이유(error). `POST /w/{slug}/agent/execute {text, steps}` → 원자 실행(via=agent, note=요청 문장). `POST /w/{slug}/runs/undo {run_ids}` → 계획 전체 되돌리기(최신부터, 전부 또는 전무).
+- 권한: ctx는 부른 사람의 역할 그대로(via만 agent). 학생이 "학생 추가"를 요청하면 계획은 나오지만 미리보기·실행에서 403.
+- 실행기 수정: 배치 사전 검사에서 모듈 켜짐 검사는 건너뛰고 실제 실행 순서에서 검사(같은 계획 안에서 모듈을 켜고 바로 쓰는 경우).
+- 웹: `components/AgentBox.tsx` — 워크스페이스와 편집기 상단의 "말하기" 입력창. 계획 카드 → 실행 → "전부 되돌리기".
+
+### 원래 설계 메모
 
 1. 입력: 자연어 + 현재 Spec + 레지스트리 manifest(도구 스키마) + 호출자 역할.
 2. 출력: **계획(plan)** = 도구 호출 목록(`Call[]`) + 사람이 읽을 요약. 코드·SQL 생성 없음.
