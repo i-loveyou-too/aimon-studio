@@ -205,7 +205,7 @@ class Planner:
     # ------------------------------------------------------------ rules
     def plan(self) -> Plan:
         t = self.text
-        for rule in (self.r_module, self.r_status, self.r_student_add, self.r_fix_paper, self.r_report, self.r_assign,
+        for rule in (self.r_module, self.r_flow, self.r_status, self.r_student_add, self.r_fix_paper, self.r_report, self.r_assign,
                      self.r_event_move, self.r_event_add,
                      self.r_checklist, self.r_memo, self.r_timer_goal, self.r_theme, self.r_title, self.r_page, self.r_block):
             if rule(t):
@@ -263,6 +263,54 @@ class Planner:
         if school and school.group(1) != name:
             data["school"] = school.group(1)
         self.steps.append(Step("students.student_create", data, f"{name} 학생 등록"))
+        return True
+
+    # FLOW ------------------------------------------------------
+    def r_flow(self, t: str) -> bool:
+        """Automations: "매주 일요일 밤 9시에 리포트 만들어줘", "오답 3개 이상이면 복습지 자동으로 내줘",
+        "새 학생 오면 첫 주 할 일 만들어줘", "60점 미만이면 메모 남겨줘"."""
+        from ..flow import recipes
+
+        auto = re.search(r"매주|매일|자동|마다|(?:하|되|이|오)면\b|면\s", t)
+        if not auto:
+            return False
+        recipe, params = None, {}
+        if "리포트" in t and re.search(r"매주|매일|마다", t):
+            recipe = "weekly_report"
+            wd = re.search(r"([일월화수목금토])요일", t)
+            params["weekday"] = "일월화수목금토".index(wd.group(1)) if wd else 0
+            tm = P.parse_time(t)
+            if tm:
+                params["hour"], params["minute"] = tm.hour, tm.minute
+            params["publish"] = bool(re.search(r"공유|보내|발송", t))
+        elif re.search(r"오답|틀린|틀리", t) and re.search(r"이상|넘|많", t) and re.search(r"복습|PATCH|패치", t, re.I):
+            recipe = "patch_on_wrong"
+            n = re.search(r"(\d+)\s*(?:개|문항|문제)", t)
+            params["min_wrong"] = int(n.group(1)) if n else 3
+        elif re.search(r"(\d+)\s*점\s*(?:미만|이하|보다\s*낮|안\s*되)", t) and "메모" in t:
+            recipe = "low_score_memo"
+            params["below"] = int(re.search(r"(\d+)\s*점", t).group(1)) + (1 if "이하" in t else 0)
+        elif re.search(r"새\s*학생|학생\s*(?:등록|추가|오)", t) and re.search(r"할\s*일|체크리스트", t):
+            recipe = "welcome_checklist"
+            m = re.search(r"[:：]\s*(.+)$", t)
+            if m:
+                items = [x for x in P.split_items(re.sub(r"\s*(?:만들어|넣어|줘).*$", "", m.group(1))) if len(x) > 1]
+                if items:
+                    params["items"] = items[:20]
+        if recipe is None:
+            return False
+        if self.spec() is None:
+            self.notes.append("자동화는 프로젝트 편집기에서 말해 주세요(자동화는 프로젝트 명세에 저장돼요).")
+            return True
+        existing = {f["id"] for f in self.spec().get("flows", [])}
+        fid = base = recipe.replace("_", "-")
+        n = 2
+        while fid in existing:
+            fid, n = f"{base}-{n}", n + 1
+        b = recipes.build(recipe, params, fid)
+        for m in b["modules"]:
+            self.ensure_module_in_spec(m)
+        self.op({"op": "add", "path": "/flows/-", "value": b["flow"]}, f"자동화 '{b['flow']['name']}'")
         return True
 
     # EDUCATION -------------------------------------------------

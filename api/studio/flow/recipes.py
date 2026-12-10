@@ -14,23 +14,24 @@ DAYS = "일월화수목금토"
 
 
 class WeeklyReport(BaseModel):
-    weekday: int = Field(default=0, ge=0, le=6, description="0=일요일")
-    hour: int = Field(default=21, ge=0, le=23)
-    minute: int = Field(default=0, ge=0, le=59)
-    publish: bool = Field(default=False, description="만든 리포트를 학부모 링크로 공유(실행 전에 승인을 받아요)")
+    weekday: int = Field(default=0, ge=0, le=6, title="요일", description="0 일 · 1 월 · … · 6 토")
+    hour: int = Field(default=21, ge=0, le=23, title="시")
+    minute: int = Field(default=0, ge=0, le=59, title="분")
+    publish: bool = Field(default=False, title="학부모 링크로 공유", description="공유 전에 승인을 받아요")
 
 
 class PatchOnWrong(BaseModel):
-    min_wrong: int = Field(default=3, ge=1, le=50)
+    min_wrong: int = Field(default=3, ge=1, le=50, title="틀린 문항 수", description="이 개수 이상이면")
 
 
 class WelcomeChecklist(BaseModel):
-    title: str = Field(default="첫 주 할 일", max_length=60)
-    items: List[str] = Field(default=["교재 준비", "진단 학습지 풀기", "공부 타이머 써 보기"], min_length=1, max_length=20)
+    title: str = Field(default="첫 주 할 일", max_length=60, title="체크리스트 이름")
+    items: List[str] = Field(default=["교재 준비", "진단 학습지 풀기", "공부 타이머 써 보기"], min_length=1, max_length=20,
+                             title="할 일")
 
 
 class LowScoreMemo(BaseModel):
-    below: int = Field(default=60, ge=1, le=100)
+    below: int = Field(default=60, ge=1, le=100, title="기준 점수", description="이 점수 미만이면")
 
 
 RECIPES: Dict[str, Dict[str, Any]] = {

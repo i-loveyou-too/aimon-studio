@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { use, useCallback, useEffect, useMemo, useState } from "react";
 import AgentBox from "@/components/AgentBox";
+import FlowPanel from "@/components/FlowPanel";
 import SchemaForm from "@/components/SchemaForm";
 import SiteView from "@/components/SiteView";
 import Toast, { type ToastMsg } from "@/components/Toast";
@@ -33,6 +34,8 @@ export default function Editor({ params }: { params: Promise<{ slug: string; pid
   const [err, setErr] = useState("");
   const [toast, setToast] = useState<ToastMsg>(null);
   const [confirmPublish, setConfirmPublish] = useState(false);
+  const [rtab, setRtab] = useState<"edit" | "flow">("edit");
+  useEffect(() => { if (sel) setRtab("edit"); }, [sel]);
 
   const load = useCallback(async () => {
     const s = (await tool(slug, "core.spec_get", { project_id: pid })).output;
@@ -40,14 +43,17 @@ export default function Editor({ params }: { params: Promise<{ slug: string; pid
     setHistory((await tool(slug, "core.spec_history", { project_id: pid })).output.history);
   }, [slug, pid]);
 
+  const loadInstalled = useCallback(async () => {
+    const cat = (await tool(slug, "core.module_catalog")).output.modules;
+    setInstalled(new Set(cat.filter((m: any) => m.installed).map((m: any) => m.id)));
+  }, [slug]);
   useEffect(() => {
     (async () => {
       setRegistry((await get<{ modules: ModuleManifest[] }>("/registry")).modules);
-      const cat = (await tool(slug, "core.module_catalog")).output.modules;
-      setInstalled(new Set(cat.filter((m: any) => m.installed).map((m: any) => m.id)));
+      await loadInstalled();
       await load();
     })().catch((e) => setErr(e.message));
-  }, [slug, load]);
+  }, [slug, load, loadInstalled]);
 
   const blocks = useMemo(() => {
     const m: Record<string, BlockManifest & { module: string; moduleTitle: string }> = {};
@@ -221,6 +227,13 @@ export default function Editor({ params }: { params: Promise<{ slug: string; pid
         </main>
 
         <aside className="right">
+          <div className="tabs" style={{ marginBottom: 12 }}>
+            <button className={rtab === "edit" ? "on" : ""} onClick={() => setRtab("edit")}>설정·이력</button>
+            <button className={rtab === "flow" ? "on" : ""} onClick={() => setRtab("flow")}>자동화{spec.flows.length ? ` ${spec.flows.length}` : ""}</button>
+          </div>
+          {rtab === "flow" ? (
+            <FlowPanel slug={slug} pid={pid} spec={spec} registry={registry} installed={installed} apply={apply} onInstalled={loadInstalled} busy={busy} />
+          ) : <>
           {selBlock && sel ? (
             <div className="stack">
               <div className="spread"><h3>{blocks[selBlock.type]?.title}</h3><button className="btn ghost small" onClick={() => setSel(null)}>닫기</button></div>
@@ -246,6 +259,7 @@ export default function Editor({ params }: { params: Promise<{ slug: string; pid
               </div>
             ))}
           </div>
+          </>}
         </aside>
       </div>
 

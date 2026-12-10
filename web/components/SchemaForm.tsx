@@ -2,7 +2,7 @@
 // Form generated from a block's props JSON Schema (from the Module Registry). No per-block form code.
 import { useEffect, useState } from "react";
 
-type Props = { schema: any; value: Record<string, any>; onSave: (v: Record<string, any>) => void; saving?: boolean };
+type Props = { schema: any; value: Record<string, any>; onSave: (v: Record<string, any>) => void; saving?: boolean; submitLabel?: string; fresh?: boolean };
 
 function resolve(s: any, root: any): any {
   if (s?.$ref) return resolve(root.$defs?.[s.$ref.split("/").pop()], root);
@@ -10,7 +10,7 @@ function resolve(s: any, root: any): any {
   return s || {};
 }
 
-export default function SchemaForm({ schema, value, onSave, saving }: Props) {
+export default function SchemaForm({ schema, value, onSave, saving, submitLabel, fresh }: Props) {
   const [draft, setDraft] = useState<Record<string, any>>(value);
   useEffect(() => setDraft(value), [JSON.stringify(value)]);
   const props = schema?.properties || {};
@@ -21,7 +21,7 @@ export default function SchemaForm({ schema, value, onSave, saving }: Props) {
     <form className="col" onSubmit={(e) => { e.preventDefault(); onSave(draft); }}>
       {keys.map((k) => {
         const s = resolve(props[k], schema);
-        const label = props[k].title || k;
+        const label = <>{props[k].title || k}{props[k].description ? <span className="muted small"> · {props[k].description}</span> : null}</>;
         const v = draft[k] ?? s.default ?? "";
         const set = (x: any) => setDraft({ ...draft, [k]: x });
         if (s.enum) return (
@@ -29,6 +29,12 @@ export default function SchemaForm({ schema, value, onSave, saving }: Props) {
             <select className="field" value={v} onChange={(e) => set(e.target.value)}>
               {s.enum.map((o: string) => <option key={o} value={o}>{o}</option>)}
             </select>
+          </label>
+        );
+        if (s.type === "array") return (
+          <label key={k} className="lbl">{label}
+            <input className="field" value={Array.isArray(v) ? v.join(", ") : v} placeholder="쉼표로 나눠 적기"
+              onChange={(e) => set(e.target.value.split(",").map((x) => x.trim()).filter(Boolean))} />
           </label>
         );
         if (s.type === "boolean") return (
@@ -47,7 +53,7 @@ export default function SchemaForm({ schema, value, onSave, saving }: Props) {
           </label>
         );
       })}
-      <button className="btn primary" disabled={!dirty || saving}>{saving ? "저장 중…" : "저장"}</button>
+      <button className="btn primary" disabled={(!dirty && !fresh) || saving}>{saving ? "저장 중…" : submitLabel || "저장"}</button>
     </form>
   );
 }

@@ -99,6 +99,7 @@ API: `POST /w/{slug}/tools/{name} {input, approved, preview}`, `POST /w/{slug}/b
 | records | RLS | 모듈 데이터(JSONB) + version + subject_id(대상 학생 등) + deleted_at |
 | record_history | RLS | records 변경 전 스냅샷(버전별) → `core.record_restore`로 롤백 |
 | tool_runs | RLS | 모든 쓰기 도구 실행 기록, undo 호출 |
+| flow_runs (0003) | RLS | 자동화 실행: flow_id, rev, trigger, event, status(done/failed/waiting/skipped/rejected), steps(단계별 결과·run_id), waiting(승인 대기 호출), dedupe_key(예약 분 단위 1회) |
 | files (0002) | RLS | 업로드 파일 메타(name, mime, size, sha256, key, audience staff/members, deleted_at). 바이트는 `storage.py`(로컬 `STUDIO_FILES_DIR`, 나중에 S3 호환으로 교체) |
 
 ## 모듈 표
@@ -117,6 +118,7 @@ API: `POST /w/{slug}/tools/{name} {input, approved, preview}`, `POST /w/{slug}/b
 | solve | ✓ 5단계 | assign, unassign, list, get(채점 전 정답·해설 숨김), submit(임시 저장/제출→자동 채점→verify) | solve.todo(학생·학부모), solve.recent(강사) | solve.assigned/submitted |
 | fix | ✓ 5단계 | schedule, cancel, due, result(답으로 자동 확인 또는 맞음/틀림), make_paper(PATCH 학습지+내주기), unmake_paper. 설정 review_days [1,3,7], auto_schedule | fix.today | fix.scheduled/reviewed |
 | report | ✓ 5단계 | build(실제 기록: 수업·과제·공부 시간·학습지·단원 정답률·복습), comment, publish(irreversible, 공유 토큰), unpublish, delete/list/get(학생·학부모는 공유된 것만) | report.latest | report.built/published |
+| flow | ✓ 6단계 (core) | run(수동), runs, approve(irreversible), reject, recipes, recipe_build | — | — |
 | class | 보류 | 판서(PDF 위 필기)는 FLOW·PERSONAL AI 뒤로 미룸 (D-014) | | |
 
 `modules/kit.py`의 `crud()`가 records 기반 표준 도구 5종(create/update/delete/list/get)을 만든다. 접근 규칙: 직원(owner/teacher/assistant)은 전부, 학생은 본인 프로필(subject_id)·본인이 만든 것, 학부모는 자녀 것 읽기만. `student_may`: none/own/subject.
@@ -146,3 +148,12 @@ API: `POST /w/{slug}/tools/{name} {input, approved, preview}`, `POST /w/{slug}/b
 3. 계획은 `runtime.preview`로 실제 결과를 미리 보여 주고, 승인 시 `runtime.execute(approved=True)`로 원자 실행. 실행 후 `verify`. 결과는 `tool_runs`에 `via=agent`.
 4. 파서 우선(기존 `assist_parse.py` 방식), 필요할 때만 LLM. 모델 비종속(LLM 어댑터 인터페이스).
 5. 정답지 세트(요청 → 기대 계획)로 회귀 테스트.
+
+## 자동화 FLOW (6단계, 구현됨)
+
+- 저장: 프로젝트 spec의 `flows[]`(현재 rev 기준, `enabled`가 스위치). 편집기 자동화 탭·에이전트·레시피가 모두 `core.spec_patch`로 같은 곳을 고친다.
+- 트리거: `event`(도구가 `ctx.emit`한 이벤트, `where`로 payload 일치), `schedule`(cron 5칸, KST, `python -m studio.flow.scheduler`가 20초마다 `tick`, (워크스페이스, flow, 분) 슬롯 유일), `manual`(`flow.run`).
+- 단계: `tool` + `input`(템플릿 `{{event.subject_id}}`, `{{today}}`, `{{days_ago_6}}`, `{{item.id}}`, `{{steps.s1.outputs}}`) + `when`(안전한 미니 식: 비교·and/or/not·len, eval 없음) + `for_each`(`students.active` 또는 목록 경로).
+- 실행: `runtime.execute`가 끝날 때 이벤트를 `flow.engine.dispatch`로 넘김 → 채널 소유자 권한, via=flow, `flow=True` 도구만, 각 호출은 tool_runs에 기록되어 하나씩 되돌릴 수 있음. 단계 실패 시 그 단계만 롤백되고 run은 failed. irreversible 단계(예: report.publish)는 run을 waiting으로 두고 `flow.approve`(그 자체도 irreversible) 후 이어서 실행. flow가 일으킨 이벤트는 깊이 3까지만 다른 flow를 부름.
+- 레시피(`flow/recipes.py`): weekly_report, patch_on_wrong, welcome_checklist, low_score_memo → 일반 flow JSON + 필요한 모듈.
+

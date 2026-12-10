@@ -152,3 +152,10 @@ table.tbl td { border-bottom: 1px dotted var(--line); padding: 6px 4px; vertical
 .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ink); }
 .bar.low i { background: var(--pen); }
 @media print { .topbar, .noprint { display: none !important; } .wrap { padding: 0; } }
+
+/* FLOW */
+.flow-card { border: 1px solid var(--line); background: #fff; padding: 10px; }
+ol.nodes { list-style: none; padding: 0; margin: 8px 0; }
+ol.nodes .node { border: 1px solid var(--ink); background: var(--paper); padding: 6px 8px; font-size: 0.8125rem; position: relative; margin-bottom: 14px; }
+ol.nodes .node:not(:last-child)::after { content: "↓"; position: absolute; left: 12px; bottom: -15px; font-size: 0.75rem; color: var(--muted); }
+ol.nodes .node.trig { border-style: dashed; border-color: var(--pen); color: var(--pen); }

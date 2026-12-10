@@ -207,3 +207,50 @@ def test_manual_run_permissions_and_spec_rules(lab):
         **base, "id": "broken", "steps": [{"id": "s1", "tool": "report.build", "input": {"student_id": lab.yj["id"], "start": "2027-01-10", "end": "2027-01-01"}}]}}]})
     br = t.out(w, "flow.run", {"project_id": lab.pid, "flow_id": "broken"})
     assert br["output"]["status"] == "failed" and "거꾸로" in br["summary"]
+
+
+# ---------------------------------------------------------------- agent → flows (same spec)
+
+
+def plan(u, w, text, pid=None):
+    r = u.post(f"/w/{w}/agent/plan", {"text": text, "project_id": pid, "now": "2027-01-06T10:00:00+09:00"})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+@pytest.mark.parametrize("text,recipe,check_", [
+    ("매주 일요일 밤 9시에 리포트 만들어줘", "weekly-report", {"trigger": {"kind": "schedule", "cron": "0 21 * * 0"}}),
+    ("매주 금요일 오후 6시 30분마다 리포트 만들어서 학부모한테 공유해줘", "weekly-report", {"trigger": {"kind": "schedule", "cron": "30 18 * * 5"}, "steps_n": 2}),
+    ("채점 후 오답 4개 이상이면 복습지 자동으로 내줘", "patch-on-wrong", {"when": "len(event.wrong) >= 4"}),
+    ("학습지 50점 미만이면 메모 남겨줘", "low-score-memo", {"when": "event.score != null and event.score < 50"}),
+    ("새 학생 오면 첫 주 할 일 만들어줘: 교재 사기, 진단평가", "welcome-checklist", {"items": ["교재 사기", "진단평가"]}),
+])
+def test_agent_builds_flows(lab, text, recipe, check_):
+    pl = plan(lab.t, lab.w, text, lab.pid)
+    assert pl["error"] is None, pl
+    last = pl["steps"][-1]
+    assert last["tool"] == "core.spec_patch", pl["steps"]
+    flow = [o["value"] for o in last["input"]["ops"] if o["path"] == "/flows/-"][0]
+    assert flow["id"] == recipe and flow["enabled"]
+    if "trigger" in check_:
+        assert flow["trigger"] == check_["trigger"]
+    if "steps_n" in check_:
+        assert len(flow["steps"]) == check_["steps_n"]
+    if "when" in check_:
+        assert flow["steps"][0]["when"] == check_["when"]
+    if "items" in check_:
+        assert [i["text"] for i in flow["steps"][0]["input"]["items"]] == check_["items"]
+
+
+def test_agent_flow_then_it_runs(lab):
+    t, w, s = lab.t, lab.w, lab.s
+    pl = plan(t, w, "오답 2개 이상이면 복습지 자동으로 내줘", lab.pid)
+    ex = t.post(f"/w/{w}/agent/execute", {"text": pl["text"], "steps": pl["steps"]})
+    assert ex.status_code == 200, ex.text
+    items = make_items(t, w)
+    _, a = assign(lab, items[:3])
+    s.out(w, "solve.submit", {"id": a["output"]["assignments"][0]["id"], "answers": {items[0]["id"]: "9", items[1]["id"]: "9", items[2]["id"]: "1"}})
+    assert len(s.out(w, "solve.list")["output"]["items"]) == 2
+    # without a project the agent explains instead of guessing
+    pl = plan(t, w, "매주 일요일 밤 9시에 리포트 만들어줘")
+    assert pl["steps"] == [] and "편집기" in pl["summary"]
