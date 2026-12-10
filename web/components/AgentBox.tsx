@@ -10,7 +10,8 @@ type PlanOut = {
   preview: { summary: string }[]; error: { code: string; message: string } | null;
 };
 
-export default function AgentBox({ ws, projectId, pageId, onDone, compact }: {
+export default function AgentBox({ ws, projectId, pageId, onDone, compact, hint }: {
+  hint?: string;
   ws: string; projectId?: string; pageId?: string; onDone?: () => void; compact?: boolean;
 }) {
   const [text, setText] = useState("");
@@ -46,7 +47,7 @@ export default function AgentBox({ ws, projectId, pageId, onDone, compact }: {
     <div className="sheet" style={{ padding: compact ? 10 : 16 }} data-testid="agent">
       <form className="row" onSubmit={(e) => { e.preventDefault(); ask(text); }}>
         <input className="field" value={text} onChange={(e) => setText(e.target.value)} disabled={busy}
-          placeholder={projectId ? "예: 학생용 페이지 만들어줘 / 모눈 종이로 바꿔줘" : "예: 윤지 내일 7시 수업 추가 / 윤지 숙제: 올림포스 82~86, 오답노트"} />
+          placeholder={hint ? hint : projectId ? "예: 학생용 페이지 만들어줘 / 모눈 종이로 바꿔줘" : "예: 윤지 내일 7시 수업 추가 / 윤지 숙제: 올림포스 82~86, 오답노트"} />
         <button className="btn primary" disabled={busy} style={{ whiteSpace: "nowrap" }}>{busy ? "…" : "말하기"}</button>
       </form>
       {err && <p className="err" style={{ marginTop: 8 }}>{err}</p>}

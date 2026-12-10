@@ -55,8 +55,17 @@ export default function WorkspacePage({ params }: { params: Promise<{ slug: stri
       <div className="wrap stack">
         <div className="spread"><h1>{ws.name}</h1><span className="tag">{ROLE[ws.role]}</span></div>
         {err && <p className="err">{err}</p>}
-        {["owner", "teacher", "assistant", "student"].includes(ws.role) && <AgentBox ws={slug} onDone={load} />}
+        {["owner", "teacher", "assistant", "student"].includes(ws.role) && <AgentBox ws={slug} onDone={load} hint={ws.role === "student" ? "예: 오늘 뭐 해야 해? / 기억해: 이번 주는 내신 대비" : undefined} />}
 
+        {mods.some((m) => m.id === "coach" && m.installed) && (
+          <div className={`view-section${staff ? " two" : ""}`}>
+            <BlockView block={{ id: "today", type: "coach.today", props: {} } as any} ctx={{ ws: slug, role: ws.role }} onChanged={load} />
+            {staff && <BlockView block={{ id: "sugg", type: "coach.suggestions", props: {} } as any} ctx={{ ws: slug, role: ws.role }} onChanged={load} />}
+          </div>
+        )}
+        {staff && !mods.some((m) => m.id === "coach" && m.installed) && (
+          <p className="muted">AI 코치·비서를 켜면 여기에 ‘오늘 챙길 것’과 제안 카드가 나와요. <button className="btn small" onClick={() => act("core.module_install", { module_id: "coach" })}>켜기</button></p>
+        )}
         {staff && mods.some((m) => m.id === "bank" && m.installed) && (
           <div className="sheet spread"><span><b>교육</b> <span className="muted">문제은행 → 학습지 PDF → 풀이·자동 채점 → 오답 복습 → 리포트</span></span>
             <Link className="btn primary" href={`/w/${slug}/edu`}>열기</Link></div>

@@ -159,3 +159,12 @@ ol.nodes { list-style: none; padding: 0; margin: 8px 0; }
 ol.nodes .node { border: 1px solid var(--ink); background: var(--paper); padding: 6px 8px; font-size: 0.8125rem; position: relative; margin-bottom: 14px; }
 ol.nodes .node:not(:last-child)::after { content: "↓"; position: absolute; left: 12px; bottom: -15px; font-size: 0.75rem; color: var(--muted); }
 ol.nodes .node.trig { border-style: dashed; border-color: var(--pen); color: var(--pen); }
+
+/* PERSONAL AI */
+ol.today { list-style: none; padding: 0; margin: 0; }
+ol.today li { display: flex; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px dotted var(--line); }
+ol.today li .mk { width: 18px; text-align: center; color: var(--muted); }
+ol.today li .tx { flex: 1; }
+ol.today li.urgent .mk { color: var(--pen); font-weight: 700; }
+ol.today li.urgent .tx a, ol.today li.urgent .tx { text-decoration: underline; text-decoration-color: var(--pen); text-underline-offset: 3px; }
+.sugg { border-left: 3px solid var(--pen); padding: 6px 10px; margin-bottom: 8px; background: var(--paper); }

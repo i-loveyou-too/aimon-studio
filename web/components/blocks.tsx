@@ -1,7 +1,7 @@
 "use client";
 // Block renderers. Every block reads its data through its module's read tool and acts through real tools.
 import { useCallback, useEffect, useState } from "react";
-import { tool } from "@/lib/api";
+import { post, tool } from "@/lib/api";
 import type { Block } from "@/lib/types";
 
 type Ctx = { ws: string | null; role?: string };
@@ -314,6 +314,74 @@ function ReportLatest({ block, ctx }: R) {
   );
 }
 
+// ---------------------------------------------------------------- PERSONAL AI blocks
+
+const MARK: Record<string, string> = { assignment: "□", event: "◷", review: "✗", checklist: "□", study: "◔", grade: "✎", late: "!", report: "▤", suggestion: "?" };
+
+function CoachToday({ block, ctx, onChanged }: R) {
+  const { data, err, reload } = useData<any>(ctx, "coach.today", {}, []);
+  const [msg, setMsg] = useState("");
+  const run = async (a: any) => {
+    try { const o = await tool(ctx.ws!, a.tool, a.input); setMsg(o.summary); reload(); onChanged?.(); } catch (e: any) { setMsg(e.message); }
+  };
+  const href = (l: string) => l.startsWith("#") ? undefined : `/w/${ctx.ws}/${l}`;
+  return (
+    <Frame title={block.props.title ?? (ctx.role && ["owner", "teacher", "assistant"].includes(ctx.role) ? "오늘 챙길 것" : "오늘")} err={err}>
+      {data && (
+        <div data-testid="coach-today">
+          {data.notes?.length > 0 && <p className="small" style={{ marginBottom: 6 }}>{data.notes.map((n: any) => <span key={n.id} className="hl" style={{ marginRight: 6 }}>{n.body}</span>)}</p>}
+          <ol className="today">
+            {data.items.map((it: any, i: number) => (
+              <li key={i} className={it.rank === 0 ? "urgent" : ""}>
+                <span className="mk">{MARK[it.kind] || "·"}</span>
+                <span className="tx">{it.link && href(it.link) ? <a href={href(it.link)}>{it.title}</a> : it.title}
+                  {it.why ? <span className="muted small"> {it.why}</span> : null}</span>
+                {it.action && <button className="btn small" onClick={() => run(it.action)}>{it.action.tool === "timer.start" ? "시작" : "하기"}</button>}
+              </li>
+            ))}
+          </ol>
+          {!data.items.length && <p><span className="check">✓</span> 오늘은 급한 일이 없어요.</p>}
+          {msg && <p className="pen small">{msg}</p>}
+        </div>
+      )}
+    </Frame>
+  );
+}
+
+function CoachSuggestions({ block, ctx, onChanged }: R) {
+  const { data, err, reload } = useData<any>(ctx, "coach.suggestions", {}, []);
+  const [msg, setMsg] = useState("");
+  const [undoId, setUndoId] = useState<string | null>(null);
+  const act = async (name: string, input: object) => {
+    try {
+      const o = await tool(ctx.ws!, name, input);
+      setMsg(o.summary); setUndoId(o.undoable ? o.run_id : null); reload(); onChanged?.();
+    } catch (e: any) { setMsg(e.message); }
+  };
+  return (
+    <Frame title={block.props.title ?? "AI 제안"} err={err}>
+      <div data-testid="suggestions" id="suggestions">
+        {(data?.items || []).map((c: any) => (
+          <div key={c.id} className="sugg">
+            <p><b>{c.title}</b></p>
+            {c.why && <p className="muted small">{c.why}</p>}
+            <div className="row" style={{ marginTop: 6 }}>
+              <button className="btn small primary" onClick={() => act("coach.suggestion_accept", { id: c.id })}>{c.kind === "promote" ? "자동화 켜기" : "그렇게 하기"}</button>
+              <button className="btn ghost small" onClick={() => act("coach.suggestion_dismiss", { id: c.id })}>넘기기</button>
+            </div>
+          </div>
+        ))}
+        {data && !data.items.length && <p className="muted">지금은 제안이 없어요.</p>}
+        <div className="row" style={{ marginTop: 8 }}>
+          <button className="btn ghost small" onClick={() => act("coach.suggest_scan", {})}>다시 살펴보기</button>
+          {msg && <span className="pen small">{msg}</span>}
+          {undoId && <button className="btn ghost small" onClick={async () => { await post(`/w/${ctx.ws}/runs/${undoId}/undo`); setUndoId(null); setMsg("되돌렸어요."); reload(); onChanged?.(); }}>되돌리기</button>}
+        </div>
+      </div>
+    </Frame>
+  );
+}
+
 const RENDER: Record<string, (r: R) => React.ReactElement> = {
   "students.roster": Roster,
   "students.me_card": MeCard,
@@ -329,6 +397,8 @@ const RENDER: Record<string, (r: R) => React.ReactElement> = {
   "solve.recent": SolveRecent,
   "fix.today": FixToday,
   "report.latest": ReportLatest,
+  "coach.today": CoachToday,
+  "coach.suggestions": CoachSuggestions,
 };
 
 export function BlockView(r: R) {

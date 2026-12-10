@@ -119,6 +119,7 @@ API: `POST /w/{slug}/tools/{name} {input, approved, preview}`, `POST /w/{slug}/b
 | fix | ✓ 5단계 | schedule, cancel, due, result(답으로 자동 확인 또는 맞음/틀림), make_paper(PATCH 학습지+내주기), unmake_paper. 설정 review_days [1,3,7], auto_schedule | fix.today | fix.scheduled/reviewed |
 | report | ✓ 5단계 | build(실제 기록: 수업·과제·공부 시간·학습지·단원 정답률·복습), comment, publish(irreversible, 공유 토큰), unpublish, delete/list/get(학생·학부모는 공유된 것만) | report.latest | report.built/published |
 | flow | ✓ 6단계 (core) | run(수동), runs, approve(irreversible), reject, recipes, recipe_build | — | — |
+| coach | ✓ 7단계 | note_create/update/delete/list/get(기억 메모, 만료), today(역할별 오늘), suggest_scan, suggestions, suggestion_accept(제안 실행, 되돌리기는 unaccept가 내부 실행들을 역순으로 되돌림), suggestion_dismiss(_many). 설정 wrong_pile/late/report_days/promote_after. 리스너: grade.graded·fix.reviewed → 그 학생 살펴보기 | coach.today, coach.suggestions | coach.suggested/accepted |
 | class | 보류 | 판서(PDF 위 필기)는 FLOW·PERSONAL AI 뒤로 미룸 (D-014) | | |
 
 `modules/kit.py`의 `crud()`가 records 기반 표준 도구 5종(create/update/delete/list/get)을 만든다. 접근 규칙: 직원(owner/teacher/assistant)은 전부, 학생은 본인 프로필(subject_id)·본인이 만든 것, 학부모는 자녀 것 읽기만. `student_may`: none/own/subject.
@@ -156,4 +157,11 @@ API: `POST /w/{slug}/tools/{name} {input, approved, preview}`, `POST /w/{slug}/b
 - 단계: `tool` + `input`(템플릿 `{{event.subject_id}}`, `{{today}}`, `{{days_ago_6}}`, `{{item.id}}`, `{{steps.s1.outputs}}`) + `when`(안전한 미니 식: 비교·and/or/not·len, eval 없음) + `for_each`(`students.active` 또는 목록 경로).
 - 실행: `runtime.execute`가 끝날 때 이벤트를 `flow.engine.dispatch`로 넘김 → 채널 소유자 권한, via=flow, `flow=True` 도구만, 각 호출은 tool_runs에 기록되어 하나씩 되돌릴 수 있음. 단계 실패 시 그 단계만 롤백되고 run은 failed. irreversible 단계(예: report.publish)는 run을 waiting으로 두고 `flow.approve`(그 자체도 irreversible) 후 이어서 실행. flow가 일으킨 이벤트는 깊이 3까지만 다른 flow를 부름.
 - 레시피(`flow/recipes.py`): weekly_report, patch_on_wrong, welcome_checklist, low_score_memo → 일반 flow JSON + 필요한 모듈.
+
+## 개인 AI (7단계, 구현됨)
+
+- 강사 비서·학생 코치는 별도 AI 경로가 아니라 `coach` 모듈 도구 + 에이전트 규칙이다. 권한 = 부른 사람의 역할(학생은 자기 것만, 학부모는 자녀 것 읽기만).
+- 기억: 설정 = spec, 사실 = 그때그때 읽기 도구, 맥락 = `coach.note`(만료일, 작성자, 학생별).
+- 모듈 리스너(`Module.listeners`): 이벤트에 붙는 내장 반응. FLOW dispatch가 모듈이 켜져 있을 때만 via=flow·소유자 권한으로 부르고, 실패해도 원래 동작은 안 깨진다(SAVEPOINT).
+- 중첩 실행: 도구 안에서 `runtime.execute`를 다시 부를 수 있다(제안 승인). 바깥 run_id를 보존하고, 이벤트는 가장 바깥 실행에서 한 번만 자동화로 넘긴다.
 
