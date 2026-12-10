@@ -27,3 +27,22 @@ def published(ws_slug: str, project_slug: str, db: Session = Depends(get_db)):
     spec["flows"] = []  # never expose automation rules publicly
     return {"workspace": {"slug": ws.slug, "name": ws.name}, "project": {"slug": p.slug, "name": p.name},
             "rev": v.rev, "spec": spec}
+
+
+@router.get("/{ws_slug}/report/{token}")
+def shared_report(ws_slug: str, token: str, db: Session = Depends(get_db)):
+    """A report the teacher shared by link (report.publish). Only the report itself, never other records."""
+    from ..models import Record
+
+    ws = db.execute(select(Workspace).where(Workspace.slug == ws_slug)).scalar_one_or_none()
+    if ws is None or len(token) < 16:
+        raise HTTPException(404, "리포트가 없어요.")
+    set_tenant(db, ws.id)
+    r = db.execute(select(Record).where(Record.workspace_id == ws.id, Record.module_id == "report", Record.kind == "report",
+                                        Record.deleted_at.is_(None), Record.data["share_token"].astext == token)).scalar_one_or_none()
+    if r is None or not r.data.get("published_at"):
+        raise HTTPException(404, "리포트가 없어요.")
+    st = db.get(Record, r.subject_id) if r.subject_id else None
+    d = {k: v for k, v in r.data.items() if k != "share_token"}
+    return {"workspace": {"slug": ws.slug, "name": ws.name}, "student": {"name": st.data.get("name") if st else ""},
+            "report": {"id": str(r.id), **d}}

@@ -167,3 +167,20 @@ class ToolRun(Base):
     note: Mapped[str] = mapped_column(String(300), nullable=False, default="")
     undone_by: Mapped[Optional[uuid.UUID]] = mapped_column(UUIDPK)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+
+
+class StoredFile(Base):
+    """Uploaded or generated files (question images, PDFs). Bytes live in the storage backend, not the DB."""
+
+    __tablename__ = "files"
+    id: Mapped[uuid.UUID] = mapped_column(UUIDPK, primary_key=True, default=new_id)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    mime: Mapped[str] = mapped_column(String(100), nullable=False)
+    size: Mapped[int] = mapped_column(Integer, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    key: Mapped[str] = mapped_column(String(300), nullable=False)  # storage key
+    audience: Mapped[str] = mapped_column(String(20), nullable=False, default="staff")  # staff | members
+    created_by: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("accounts.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
+    deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))

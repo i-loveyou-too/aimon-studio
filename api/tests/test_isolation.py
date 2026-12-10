@@ -69,3 +69,21 @@ def test_roles_limit_tools(make_user):
     t.out(w, "core.member_add", {"email": t2.email, "role": "assistant"})
     t3 = make_user("강사3")
     assert t2.tool(w, "core.member_add", {"email": t3.email, "role": "teacher"}, ok=False).status_code == 403
+
+
+def test_rls_covers_files(make_user):
+    import io
+
+    from studio.models import StoredFile
+
+    a, b = make_user("A"), make_user("B")
+    wa, wb = a.channel(), b.channel()
+    r = a.client.post(f"/w/{wa}/files", headers=a.h, files={"file": ("a.pdf", b"%PDF-1.4\n%%EOF\n", "application/pdf")})
+    assert r.status_code == 200, r.text
+    fid = r.json()["id"]
+    ids_b = {w["slug"]: w["id"] for w in b.get("/auth/me").json()["workspaces"]}
+    with SessionLocal() as db:
+        assert db.execute(select(StoredFile)).all() == []  # fails closed
+        set_tenant(db, uuid.UUID(ids_b[wb]))
+        assert db.execute(text("select count(*) from files where id = :i"), {"i": fid}).scalar() == 0
+    assert b.get(f"/w/{wb}/files/{fid}").status_code == 404

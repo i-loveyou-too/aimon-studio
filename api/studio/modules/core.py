@@ -464,11 +464,31 @@ def record_restore(ctx: ToolContext, d: RecordRestoreIn) -> ToolResult:
                       {"tool": "core.record_restore", "input": {"record_id": str(r.id), "version": before}})
 
 
+class RecordRestoreManyIn(BaseModel):
+    items: List[RecordRestoreIn] = Field(min_length=1, max_length=500)
+
+
+@tool("core.record_restore_many", "여러 항목 되돌리기", "Restore several records at once (undo for bulk module tools).",
+      RecordRestoreManyIn, "reversible", STAFF_ASSIST, flow=False)
+def record_restore_many(ctx: ToolContext, d: RecordRestoreManyIn) -> ToolResult:
+    from ..models import Record
+
+    befores = []
+    for it in d.items:
+        r0 = ctx.db.get(Record, it.record_id)
+        if r0 is None or r0.workspace_id != ctx.workspace_id:
+            raise ToolError("항목을 찾을 수 없어요.", code="not_found", status=404)
+        befores.append({"record_id": str(r0.id), "version": r0.version})
+        records.restore(ctx, it.record_id, it.version)
+    return ToolResult({"count": len(d.items)}, f"항목 {len(d.items)}개를 되돌려요.",
+                      {"tool": "core.record_restore_many", "input": {"items": befores}})
+
+
 core = registry.register(Module(
     id="core", version="1.0.0", title="기본", description="워크스페이스·구성원·모듈·프로젝트·명세", core=True,
     tools=[workspace_get, workspace_rename, member_list, member_add, member_remove, member_restore,
            module_catalog, module_install, module_uninstall, module_configure,
            project_list, project_create, project_archive, project_unarchive,
            spec_get, spec_view, spec_history, spec_validate, spec_patch, spec_restore, spec_publish, spec_unpublish,
-           record_restore],
+           record_restore, record_restore_many],
 ))
