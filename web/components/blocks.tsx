@@ -1,8 +1,8 @@
 "use client";
 // Block renderers. Every block reads its data through its module's read tool and acts through real tools.
 import { useCallback, useEffect, useState } from "react";
-import { post, tool } from "@/lib/api";
-import type { Block } from "@/lib/types";
+import { post, tool } from "@/lib/studio-api";
+import type { Block } from "@/lib/studio-types";
 
 type Ctx = { ws: string | null; role?: string };
 type R = { block: Block; ctx: Ctx; onChanged?: () => void };

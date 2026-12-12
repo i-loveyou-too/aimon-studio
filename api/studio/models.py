@@ -7,9 +7,11 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     DateTime,
     ForeignKey,
+    Identity,
     Integer,
     String,
     Text,
@@ -137,6 +139,7 @@ class Record(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    n: Mapped[int] = mapped_column(BigInteger, Identity(), unique=True)  # short id for the AIMON 2.x compatibility API
 
 
 class RecordHistory(Base):
@@ -185,6 +188,7 @@ class StoredFile(Base):
     created_by: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("accounts.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    n: Mapped[int] = mapped_column(BigInteger, Identity(), unique=True)
 
 
 class FlowRun(Base):

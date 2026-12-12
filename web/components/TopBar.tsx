@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { post } from "@/lib/api";
+import { post } from "@/lib/studio-api";
 
 export default function TopBar({ children, name }: { children?: React.ReactNode; name?: string }) {
   return (

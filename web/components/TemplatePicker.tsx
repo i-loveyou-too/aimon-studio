@@ -1,7 +1,7 @@
 "use client";
 // Start a system from a template (built-in, ours, or another channel's public one). One click = one undoable batch.
 import { useEffect, useState } from "react";
-import { tool } from "@/lib/api";
+import { tool } from "@/lib/studio-api";
 
 const AUD: Record<string, string> = { teacher: "강사", student: "학생", parent: "학부모", public: "공개" };
 
