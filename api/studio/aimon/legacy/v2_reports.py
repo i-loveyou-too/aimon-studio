@@ -372,7 +372,7 @@ def admin_issue_parent_link(student_id: int, db: Session = Depends(get_db)):
     """Issue a new link. Any earlier link for this student stops working."""
     get_student_or_404(db, student_id)
     db.query(ParentLink).filter(ParentLink.student_id == student_id).update({ParentLink.is_active: False})
-    link = ParentLink(student_id=student_id, token=secrets.token_urlsafe(18))
+    link = ParentLink(student_id=student_id, token=f"{db.ws.slug}.{secrets.token_urlsafe(18)}")  # STUDIO: the link names its workspace
     db.add(link)
     db.commit()
     return ParentLinkOut(token=link.token, created_at=aware(link.created_at))

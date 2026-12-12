@@ -18,8 +18,7 @@ from typing import List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from ..orm import Select, event
-from ..orm import Session, with_loader_criteria
+from ..orm import Session
 
 from .database import get_db
 from .models_calendar import AssignmentMaterial
@@ -48,36 +47,19 @@ def audience_for(path: str) -> str:
     return "teacher"
 
 
-class AudienceMiddleware:
-    """Pure ASGI so the context variable reaches the endpoint (sync endpoints copy the context)."""
-
-    def __init__(self, app):
-        self.app = app
-
-    async def __call__(self, scope, receive, send):
-        if scope.get("type") != "http":
-            return await self.app(scope, receive, send)
-        token = AUDIENCE.set(audience_for(scope.get("path", "")))
-        try:
-            await self.app(scope, receive, send)
-        finally:
-            AUDIENCE.reset(token)
-
-
-@event.listens_for(Session, "do_orm_execute")
-def _hide_removed_assignments(state):
-    if not state.is_select or state.execution_options.get("include_removed_assignments"):
-        return
-    if not isinstance(state.statement, Select):  # text() and the like: leave alone
-        return
-    who = AUDIENCE.get()
+def _assignment_rule(sess, opts):
+    """STUDIO compat: the same rule as the legacy do_orm_execute listener, applied by the records session."""
+    if opts.get("include_removed_assignments"):
+        return None
+    who = audience_for(getattr(sess, "path", ""))
     if who == "student":
-        crit = lambda cls: cls.deleted_at.is_(None) & cls.hidden_at.is_(None) & cls.cancelled_at.is_(None)  # noqa: E731
-    elif who == "summary":
-        crit = lambda cls: cls.deleted_at.is_(None) & cls.cancelled_at.is_(None)  # noqa: E731
-    else:
-        crit = lambda cls: cls.deleted_at.is_(None)  # noqa: E731
-    state.statement = state.statement.options(with_loader_criteria(Assignment, crit, include_aliases=True))
+        return Assignment.deleted_at.is_(None) & Assignment.hidden_at.is_(None) & Assignment.cancelled_at.is_(None)
+    if who == "summary":
+        return Assignment.deleted_at.is_(None) & Assignment.cancelled_at.is_(None)
+    return Assignment.deleted_at.is_(None)
+
+
+Session.criteria[Assignment] = _assignment_rule
 
 
 def with_removed(db: Session, assignment_id: int) -> Assignment:

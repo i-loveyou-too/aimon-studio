@@ -65,6 +65,10 @@ export default function WorkspacePage({ params }: { params: Promise<{ slug: stri
         {err && <p className="err">{err}</p>}
         {["owner", "teacher", "assistant", "student"].includes(ws.role) && <AgentBox ws={slug} onDone={load} hint={ws.role === "student" ? "예: 오늘 뭐 해야 해? / 기억해: 이번 주는 내신 대비" : undefined} />}
 
+        {["owner", "teacher", "assistant", "student"].includes(ws.role) && (
+          <div className="sheet spread"><span><b>AIMON 화면</b> <span className="muted">{ws.role === "student" ? "홈·과제·캘린더·성장 기록·모의고사" : "학생 관리·과제·수업 기록·리포트·모의고사·CLASS"} (기존 AIMON 그대로)</span></span>
+            <a className="btn primary" href={`/aimon/${slug}`}>열기</a></div>
+        )}
         {mods.some((m) => m.id === "coach" && m.installed) && (
           <div className={`view-section${staff ? " two" : ""}`}>
             <BlockView block={{ id: "today", type: "coach.today", props: {} } as any} ctx={{ ws: slug, role: ws.role }} onChanged={load} />

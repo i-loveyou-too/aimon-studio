@@ -6,8 +6,8 @@ from .database import Base
 
 class Student(Base):
     __tablename__ = "math_students"
-    module_id = "students"
-    kind = "student"
+    _rec_module = "students"
+    _rec_kind = "student"
 
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(100), nullable=False)

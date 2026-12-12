@@ -66,10 +66,32 @@ class UniqueConstraint:
 class Index(UniqueConstraint): ...
 
 
+class Agg:
+    """func.count/max/min/sum(col) in db.query(...).group_by(...)."""
+
+    def __init__(self, fn: str, ref):
+        self.fn, self.ref, self.name = fn, ref, fn
+
+    def over(self, rows) -> Any:
+        vals = [self.ref.val(r) for r in rows]
+        if self.fn == "count":
+            return len([v for v in vals if v is not None])
+        vals = [v for v in vals if v is not None]
+        if not vals:
+            return None
+        return {"max": max, "min": min, "sum": sum}[self.fn](vals)
+
+    def label(self, name):
+        self.name = name
+        return self
+
+
 class _Func:
-    """func.now() as a default; func.count/max only appear in two queries that were rewritten by hand."""
+    """func.now() as a column default; func.count/max/min/sum as aggregates in grouped queries."""
 
     def __getattr__(self, name):
+        if name in ("count", "max", "min", "sum"):
+            return lambda ref=None, *a, **kw: Agg(name, ref)
         return lambda *a, **kw: ("func", name, a)
 
 
@@ -360,7 +382,11 @@ class relationship:
             fid = getattr(obj, col)
             return sess.get(tgt, fid) if fid is not None and sess is not None else None
         if sess is None or obj._n is None:
-            return [] if self.uselist is not False else None
+            kids = obj.__dict__.setdefault("_kids", {})
+            if self.name not in kids:
+                kids[self.name] = _Children(obj, col)
+            lst = kids[self.name]
+            return lst if self.uselist is not False else (lst[0] if lst else None)
         rows = sess.query(tgt).filter(getattr(tgt, col) == obj._n)
         ob = self.order_by
         if isinstance(ob, str):
@@ -368,7 +394,7 @@ class relationship:
         rows = rows.order_by(ob if ob is not None else tgt.id).all()
         if self.uselist is False:
             return rows[0] if rows else None
-        return rows
+        return _Children(obj, col, rows)
 
     def __set__(self, obj, v):
         kind, col = self._link()
@@ -376,6 +402,32 @@ class relationship:
             setattr(obj, col, v.id if v is not None else None)
             if v is not None and v._n is None and obj._session is not None:
                 obj._session._link_later(obj, col, v)
+            return
+        lst = _Children(obj, col)
+        for child in (v if isinstance(v, (list, tuple)) else [v] if v is not None else []):
+            lst.append(child)
+
+
+class _Children(list):
+    """An o2m collection: appending sets the child's foreign key (now, or when the parent is first flushed)."""
+
+    def __init__(self, parent, col, rows=()):
+        super().__init__(rows)
+        self.parent, self.col = parent, col
+
+    def append(self, child):
+        super().append(child)
+        p = self.parent
+        if p._n is not None:
+            setattr(child, self.col, p._n)
+            if p._session is not None:
+                p._session.add(child)
+        else:
+            p.__dict__.setdefault("_orphans", []).append((self.col, child))
+
+    def extend(self, it):
+        for c in it:
+            self.append(c)
 
 
 # ------------------------------------------------------------------ models
@@ -395,8 +447,8 @@ class Base(metaclass=_Meta):
     by_table: Dict[str, type] = {}
     __columns__: Dict[str, Column] = {}
     __tablename__ = ""
-    module_id = "aimon"
-    kind = ""
+    _rec_module = "aimon"
+    _rec_kind = ""
     metadata = None
 
     def __init_subclass__(cls, **kw):
@@ -408,8 +460,8 @@ class Base(metaclass=_Meta):
         Base.registry[cls.__name__] = cls
         if cls.__tablename__:
             Base.by_table[cls.__tablename__] = cls
-            if not cls.__dict__.get("kind"):
-                cls.kind = re.sub(r"^math_(v2_)?", "", cls.__tablename__)[:40]
+            if not cls.__dict__.get("_rec_kind"):
+                cls._rec_kind = re.sub(r"^math_(v2_)?", "", cls.__tablename__)[:40]
 
     def __init__(self, **kw):
         self._n: Optional[int] = None
@@ -487,11 +539,14 @@ class Query:
         q = Query(self.s, self.ents)
         q.preds, q.orders, q.lim, q.off = list(self.preds), list(self.orders), self.lim, self.off
         q.joined, q.opts, q._distinct = list(self.joined), dict(self.opts), self._distinct
+        q.groups = list(getattr(self, "groups", []))
         return q
 
     @property
     def model(self):
         e = self.ents[0]
+        if isinstance(e, Agg):
+            e = e.ref
         return e if isinstance(e, type) else e.model
 
     def filter(self, *ps):
@@ -542,6 +597,18 @@ class Query:
         q._distinct = True
         return q
 
+    @property
+    def column_descriptions(self):
+        return [{"expr": e, "name": getattr(e, "name", getattr(e, "__name__", ""))} for e in self.ents]
+
+    def group_by(self, *refs):
+        q = self._clone()
+        q.groups = list(refs)
+        return q
+
+    def having(self, *a):
+        return self
+
     def with_entities(self, *ents):
         q = self._clone()
         q.ents = ents
@@ -584,7 +651,23 @@ class Query:
                 names.append(e.name)
         return Row(names, out)
 
+    def _grouped(self):
+        rows = self._rows()
+        groups = getattr(self, "groups", [])
+        buckets: Dict[Any, list] = {}
+        for r in rows:
+            buckets.setdefault(tuple(_cmp_key(g.val(r)) for g in groups), []).append(r)
+        if not groups:
+            buckets = {(): rows}
+        out = []
+        for members in buckets.values():
+            vals = [e.over(members) if isinstance(e, Agg) else e.val(members[0]) for e in self.ents]
+            out.append(Row([e.name for e in self.ents], vals))
+        return out
+
     def all(self):
+        if getattr(self, "groups", None) or any(isinstance(e, Agg) for e in self.ents):
+            return self._grouped()
         res = [self._project(r) for r in self._rows()]
         if self._distinct:
             seen, uniq = set(), []
@@ -679,8 +762,8 @@ class Session:
     def _all(self, model: type, opts: Optional[Dict] = None) -> List[Base]:
         self.flush()
         if not self.loaded.get(model):
-            q = select(Record).where(Record.workspace_id == self.ctx.workspace_id, Record.module_id == model.module_id,
-                                     Record.kind == model.kind, Record.deleted_at.is_(None))
+            q = select(Record).where(Record.workspace_id == self.ctx.workspace_id, Record.module_id == model._rec_module,
+                                     Record.kind == model._rec_kind, Record.deleted_at.is_(None))
             for rec in self.db.execute(q).scalars():
                 self._wrap(model, rec)
             self.loaded[model] = True
@@ -706,13 +789,18 @@ class Session:
         o = self.ident.get((model, n))
         if o is None:
             rec = self.db.execute(select(Record).where(Record.workspace_id == self.ctx.workspace_id, Record.n == n,
-                                                       Record.module_id == model.module_id, Record.kind == model.kind,
+                                                       Record.module_id == model._rec_module, Record.kind == model._rec_kind,
                                                        Record.deleted_at.is_(None))).scalar_one_or_none()
             if rec is None:
                 return None
             o = self._wrap(model, rec)
         if o._rec is not None and o._rec.deleted_at is not None:
             return None
+        crit = self.criteria.get(model)
+        if crit is not None and kw.get("options") is None:
+            p = crit(self, {})
+            if p is not None and not p(o):
+                return None
         return o
 
     # --- writing
@@ -768,10 +856,16 @@ class Session:
         while self.pending:
             o = self.pending.pop(0)
             subj = None
-            rec = R.create(self.ctx, o.module_id, o.kind, self._data_for_write(o), subject_id=subj)
+            rec = R.create(self.ctx, o._rec_module, o._rec_kind, self._data_for_write(o), subject_id=subj)
             o._rec, o._n, o._dirty = rec, rec.n, False
             self.ident[(type(o), rec.n)] = o
             self.touched.setdefault(rec.id, None)
+            for col, child in o.__dict__.pop("_orphans", []):
+                setattr(child, col, rec.n)
+                if child._session is None:
+                    child._session = self
+                    self.pending.append(child)
+            o.__dict__.pop("_kids", None)
             for obj, col, target in [x for x in self._later if x[2] is o]:
                 setattr(obj, col, rec.n)
         self._later = [x for x in self._later if x[2]._n is None]
@@ -821,8 +915,15 @@ def inspect(obj):
     return _S()
 
 
+class _Load:
+    """selectinload(...).selectinload(...): loading hints mean nothing to the records session."""
+
+    def __getattr__(self, name):
+        return lambda *a, **kw: self
+
+
 def selectinload(*a, **kw):
-    return None
+    return _Load()
 
 
 joinedload = selectinload

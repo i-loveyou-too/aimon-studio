@@ -95,6 +95,7 @@ def open_session(request: Request, db: DbSession) -> orm.Session:
         set_tenant(db, ws.id, None)
         ctx = ToolContext(db=db, workspace_id=ws.id, actor_id=None, role="parent_link", via="api")
         s = orm.Session(ctx)
+        s.path = path
         s.role, s.student_n, s.mine, s.actor_name, s.ws = "parent_link", None, [], "", ws
         return s
     acc = _account(request, db)
@@ -107,6 +108,7 @@ def open_session(request: Request, db: DbSession) -> orm.Session:
     ctx = ToolContext(db=db, workspace_id=ws.id, actor_id=acc.id, role=mem.role, via="ui")
     ctx.run_id = uuid4()
     s = orm.Session(ctx)
+    s.path = path
     s.role, s.mine, s.actor_name, s.ws = mem.role, mine, acc.name, ws
     s.student_n = mine[0] if mem.role == "student" and mine else None
     s.request_name = ""

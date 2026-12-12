@@ -93,7 +93,27 @@ def _builtin_self() -> Dict[str, Any]:
     return {"key": "self-study", "name": "자기주도 학습", "description": spec["meta"]["description"], "spec": spec, "modules": mods}
 
 
-BUILTINS = {b["key"]: b for b in (_builtin_math(), _builtin_self())}
+def _builtin_aimon() -> Dict[str, Any]:
+    """The existing AIMON screens as the starting point: the same components, placed as blocks."""
+    mods = ["students", "class", "aimon"]
+    spec = {
+        "version": 1, "meta": {"title": "AIMON 기본", "description": "지금 쓰는 AIMON 화면 그대로: 학생 홈·과제·캘린더·성장 기록·모의고사·CLASS"},
+        "theme": {"accent": "#d33b2c", "paper": "plain", "font": "sans"},
+        "modules": {m: {"settings": {}} for m in mods},
+        "pages": [
+            _page("home", "선생님", "/", "teacher", _sec("t", "one", _blk("t-app", "aimon.teacher_app"))),
+            _page("student", "학생 홈", "/student", "student",
+                  _sec("s1", "one", _blk("s-focus", "aimon.home_focus")),
+                  _sec("s2", "two", _blk("s-week", "aimon.week"), _blk("s-tasks", "aimon.tasks")),
+                  _sec("s3", "one", _blk("s-boards", "aimon.class_boards", title="수업 자료실"))),
+            _page("student-app", "학생 앱", "/student/app", "student", _sec("a", "one", _blk("a-app", "aimon.student_app"))),
+        ],
+        "flows": [],
+    }
+    return {"key": "aimon", "name": "AIMON 기본", "description": spec["meta"]["description"], "spec": spec, "modules": mods}
+
+
+BUILTINS = {b["key"]: b for b in (_builtin_aimon(), _builtin_math(), _builtin_self())}
 
 
 # ---------------------------------------------------------------- helpers
