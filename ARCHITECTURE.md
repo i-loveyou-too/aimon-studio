@@ -100,8 +100,26 @@ API: `POST /w/{slug}/tools/{name} {input, approved, preview}`, `POST /w/{slug}/b
 | record_history | RLS | records 변경 전 스냅샷(버전별) → `core.record_restore`로 롤백 |
 | tool_runs | RLS | 모든 쓰기 도구 실행 기록, undo 호출 |
 | flow_runs (0003) | RLS | 자동화 실행: flow_id, rev, trigger, event, status(done/failed/waiting/skipped/rejected), steps(단계별 결과·run_id), waiting(승인 대기 호출), dedupe_key(예약 분 단위 1회) |
+| records.n·files.n (0005) | — | 정수 짧은 id(identity). 2.x 화면의 정수 id |
 | templates (0004) | RLS(특수) | 읽기: 우리 채널 것 + 공개(삭제 안 된) 것, 쓰기: 우리 채널만. spec + modules + visibility + uses. workspaces.plan(free/pro/academy) 컬럼 추가 |
 | files (0002) | RLS | 업로드 파일 메타(name, mime, size, sha256, key, audience staff/members, deleted_at). 바이트는 `storage.py`(로컬 `STUDIO_FILES_DIR`, 나중에 S3 호환으로 교체) |
+
+## 기존 AIMON 2.x 화면 (D-022)
+
+```
+web/app/(aimon)/v2/**      2.x 화면 원본 (root layout·globals.css·v2.css·Tailwind 별도)
+web/app/(aimon)/v2/embed   블록용: /v2/embed/<home_focus|week|tasks|class_boards|student_app|teacher_app>?ws=<채널>
+web/app/(studio)/**        STUDIO 화면 (기존)
+web/app/(studio)/aimon/[ws] 'AIMON 화면' 열기: 로그인돼 있으면 /aimon/enter, 아니면 채널 기억 후 2.x 로그인
+api/studio/aimon/orm.py    SQLAlchemy 모양 호환 세션 → records (module aimon, kind=테이블명; Student=students.student)
+api/studio/aimon/deps.py   get_db: 세션·채널·경로 권한·쓰기 = tool run aimon.* (undo aimon.restore)
+api/studio/aimon/legacy/   2.x 라우터·모델·파서 (import만 바꿈), seeds/ (2.x 데모 시드)
+api/studio/aimon/auth_compat.py  /aimon/enter, /aimon/channel/{ws}, /auth/student-login, /auth/admin-login, /student/auth/*
+```
+
+| 모듈 | 도구 | 블록 |
+|---|---|---|
+| aimon | restore (2.x 화면 작업 되돌리기) | aimon.home_focus, aimon.week, aimon.tasks, aimon.class_boards(학생), aimon.student_app(학생), aimon.teacher_app(강사) |
 
 ## 모듈 표
 
