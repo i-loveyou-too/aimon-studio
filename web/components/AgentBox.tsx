@@ -1,7 +1,7 @@
 "use client";
 // "말로 하기": request → plan card (real preview) → 실행 (approval) → undo all. Same tools as every button.
 import { useState } from "react";
-import { post } from "@/lib/api";
+import { post } from "@/lib/studio-api";
 
 type Step = { tool: string; input: any; title: string; risk: string | null };
 type PlanOut = {

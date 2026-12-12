@@ -1,8 +1,8 @@
 "use client";
 // Block renderers. Every block reads its data through its module's read tool and acts through real tools.
 import { useCallback, useEffect, useState } from "react";
-import { post, tool } from "@/lib/api";
-import type { Block } from "@/lib/types";
+import { post, tool } from "@/lib/studio-api";
+import type { Block } from "@/lib/studio-types";
 
 type Ctx = { ws: string | null; role?: string };
 type R = { block: Block; ctx: Ctx; onChanged?: () => void };
@@ -401,7 +401,35 @@ function CoachSuggestions({ block, ctx, onChanged }: R) {
   );
 }
 
+// AIMON screen parts (the existing AIMON components, unchanged) in a same-origin frame that grows to fit.
+function AimonBlock({ block, ctx }: R) {
+  const name = block.type.slice("aimon.".length);
+  const full = name.endsWith("_app");
+  const [h, setH] = useState(full ? 860 : 240);
+  useEffect(() => {
+    const on = (e: MessageEvent) => {
+      if (e.origin === location.origin && e.data?.aimonEmbed === name && typeof e.data.h === "number") setH(Math.max(80, e.data.h));
+    };
+    window.addEventListener("message", on);
+    return () => window.removeEventListener("message", on);
+  }, [name]);
+  if (!ctx.ws) return <Frame title={(block.props as any)?.title}><p className="muted">로그인한 사람에게만 보여요.</p></Frame>;
+  return (
+    <div className="bview aimon-block" data-block={block.type}>
+      {(block.props as any)?.title ? <h3 className="underline-pen">{(block.props as any).title}</h3> : null}
+      <iframe title={block.type} src={`/v2/embed/${name}?ws=${encodeURIComponent(ctx.ws)}`}
+        style={{ width: "100%", height: full ? Number((block.props as any)?.height) || 860 : h, border: 0, display: "block" }} />
+    </div>
+  );
+}
+
 const RENDER: Record<string, (r: R) => React.ReactElement> = {
+  "aimon.home_focus": AimonBlock,
+  "aimon.week": AimonBlock,
+  "aimon.tasks": AimonBlock,
+  "aimon.class_boards": AimonBlock,
+  "aimon.student_app": AimonBlock,
+  "aimon.teacher_app": AimonBlock,
   "students.roster": Roster,
   "students.me_card": MeCard,
   "calendar.month": Month,

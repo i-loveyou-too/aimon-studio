@@ -1,0 +1,73 @@
+/* AIMON 2.0 — scoped to .v2-root so 1.0 pages are untouched. */
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap");
+
+.v2-root {
+  min-height: 100vh;
+  background: #fff;
+  color: #000;
+  font-family: Pretendard, "IBM Plex Sans KR", "Apple SD Gothic Neo", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+  -webkit-font-smoothing: antialiased;
+}
+.v2-root {
+  --v2-border: #dadada;
+  --v2-border-soft: #efefef;
+  --v2-text-muted: #5c5c5c;
+  --v2-field-height: 2.75rem;
+  --v2-field-radius: 0.625rem;
+}
+.v2-field {
+  min-height: var(--v2-field-height);
+  border: 1px solid var(--v2-border);
+  border-radius: var(--v2-field-radius);
+  background: #fff;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.9375rem;
+  outline: none;
+}
+.v2-field:focus { border-color: #111; }
+.v2-dialog-backdrop {
+  position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end;
+  justify-content: center; background: rgb(0 0 0 / 42%); padding: 0;
+}
+.v2-responsive-dialog {
+  width: 100%; max-height: 94dvh; overflow: auto; overscroll-behavior: contain;
+  border-radius: 1.25rem 1.25rem 0 0; background: white; padding: 1.25rem;
+  box-shadow: 0 18px 60px rgb(0 0 0 / 18%);
+}
+@media (min-width: 768px) {
+  .v2-dialog-backdrop { align-items: center; padding: 1rem; }
+  .v2-responsive-dialog { width: min(100%, 38rem); max-height: 92dvh; border-radius: 1rem; padding: 1.5rem; }
+}
+.v2-root a:focus-visible,
+.v2-root button:focus-visible,
+.v2-root input:focus-visible,
+.v2-root select:focus-visible,
+.v2-root textarea:focus-visible {
+  outline: 2px solid #000;
+  outline-offset: 2px;
+}
+/* the composer's box shows focus itself (black border), so its textarea needs no second ring */
+.v2-root .v2-composer-box textarea:focus-visible {
+  outline: none;
+}
+/* graph paper — used only for the teacher's feedback note and submitted pages */
+.v2-graph {
+  background-color: #fbfaf6;
+  background-image: linear-gradient(#ece8dc 1px, transparent 1px), linear-gradient(90deg, #ece8dc 1px, transparent 1px);
+  background-size: 18px 18px;
+  background-position: -1px -1px;
+}
+/* highlighter stroke for words the teacher marked */
+.v2-hl {
+  background: linear-gradient(transparent 52%, #ffe45c 52%, #ffe45c 92%, transparent 92%);
+  padding: 0 2px;
+  margin: 0 -1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .v2-root * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

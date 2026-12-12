@@ -2,9 +2,9 @@
 // Automations: recipe form → spec.flows (same JSON Patch path as blocks and the agent), node view, on/off, run, approvals.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import SchemaForm from "@/components/SchemaForm";
-import { tool } from "@/lib/api";
+import { tool } from "@/lib/studio-api";
 import type { Op } from "@/lib/patch";
-import type { ModuleManifest, Spec } from "@/lib/types";
+import type { ModuleManifest, Spec } from "@/lib/studio-types";
 
 const DAYS = "일월화수목금토일";
 const EVENT_KO: Record<string, string> = {

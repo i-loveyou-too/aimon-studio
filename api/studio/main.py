@@ -29,6 +29,10 @@ def create_app() -> FastAPI:
     for r in (agent.router, auth.router, files.router, workspaces.router, tools.router, registry.router, public.router):
         app.include_router(r)
 
+    from .aimon import mount as mount_aimon
+
+    mount_aimon(app)  # the existing AIMON 2.x screens' API (/v2/...), on STUDIO records
+
     @app.get("/health")
     def health():
         return {"ok": True}

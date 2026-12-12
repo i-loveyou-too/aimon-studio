@@ -1,5 +1,5 @@
 // Every edit in the Studio becomes an RFC 6902 JSON Patch against the spec (same as the agent and flows).
-import type { Block, Spec } from "./types";
+import type { Block, Spec } from "./studio-types";
 
 export type Op = { op: string; path: string; value?: unknown; from?: string };
 

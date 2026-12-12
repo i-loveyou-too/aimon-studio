@@ -1,6 +1,6 @@
 "use client";
 import { BlockView } from "./blocks";
-import type { Page, Spec } from "@/lib/types";
+import type { Page, Spec } from "@/lib/studio-types";
 
 export default function SiteView({ spec, page, ws, role }: { spec: Spec; page: Page; ws: string | null; role?: string }) {
   const cls = ["site", spec.theme.paper === "grid" ? "paper-grid" : "", spec.theme.paper === "lined" ? "lined-paper" : "", `font-${spec.theme.font}`].join(" ");

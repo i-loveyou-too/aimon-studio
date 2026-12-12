@@ -1,6 +1,6 @@
 # PROGRESS.md — 완료 · 미완료 · 다음 작업
 
-마지막 갱신: 2026-12-10 (다듬기 완료 + CLASS 판서)
+마지막 갱신: 2026-12-12 (UI/UX PARITY: 기존 AIMON 2.x 화면 이식, 브랜치 claude/ui-parity)
 
 ## 현재 위치
 
@@ -22,6 +22,7 @@
 - [x] PLATFORM: templates(RLS 읽기 공개/쓰기 소유), 기본 템플릿 2종, 템플릿 저장(데이터 제거)·공개·시작(한 번에 되돌리기), 사용량·플랜(workspaces.plan), 채널 첫 화면 `/c/{채널}`, web 템플릿 고르기·저장 대화상자·사용량 막대
 - [x] 다듬기: 학습지 PDF에 PDF 문항 원본을 벡터 그대로 합치기(pypdf), 자동화 노드 직접 편집(빈 자동화·단계 추가=도구 input_schema 폼·↑↓·빼기·조건·시작 조건), 실행 기록에 한글 도구 제목, 메시지 조사 자동(`studio/josa.py`: 을/를·이/가·으로/로), 문제은행 표에서 난이도(★1~5)·태그·해설 파일 올리기/바꾸기/떼기(crud `on_update`로 파일 확인, 학생은 채점 뒤에만 해설), 예약 자동화를 API 안에서도(`STUDIO_SCHEDULER=1`, 백그라운드 스레드), 휴대폰 편집기(900px 이하 탭 3개: 페이지·블록/화면/설정, 블록 누르면 설정으로), 폼 항목·선택지 한글 이름(SchemaForm)
 - [x] CLASS(D-021): `class` 모듈(수업·쪽별 판서·판서본 PDF·학생 공개, 학부모 제외), `/w/{slug}/class`(새 수업: 자료 PDF·사진 + 학생, 날짜별 목록 / 학생은 수업 자료실), `/w/{slug}/class/{id}` 판서 보드(pdf.js, 검정·빨강·파랑 펜·형광펜·획 지우개·되돌리기·0.8초 자동 저장·확대·쪽 이동·전체화면·펜 쓰는 중 손바닥 무시), 학생 첫 화면 '수업 자료실' 블록, 기본 템플릿에 class 포함, 에이전트 '판서 켜줘'
+- [x] UI/UX PARITY(D-022, UI_PARITY.md): 기존 AIMON 2.x 프런트(`app/(aimon)/v2` 29개 화면, `components/v2`, `components/class`, `lib/v2`, `lib/class`, v2.css·Tailwind 토큰·로고·폰트)를 코드 그대로 이식, 2.x 백엔드 라우터 15개를 records 위 호환 세션(`studio/aimon/orm.py`)으로 실행, 로그인 호환(`studio/aimon/auth_compat.py`), STUDIO 채널 화면 'AIMON 화면' 열기(`/aimon/{채널}`), 데모 채널 시드(`python -m studio.aimon.demo`), 홈 블록 분리 + Builder 블록 `aimon.*` 6종 + 기본 템플릿 'AIMON 기본', 390/768/1440 나란히 캡처 검수
 - [x] web: 로그인·가입, 내 공간, 워크스페이스(프로젝트·모듈·학생·구성원·실행 기록), 블록 편집기(드래그 앤 드롭·클릭 추가·이동·props 폼·섹션 배치·페이지 추가·테마·이력 복원·토스트 되돌리기·게시), 역할별 화면, 공개 페이지
 
 ## 미완료 (단계 순)
@@ -34,12 +35,16 @@
 
 ## 다음 작업 (바로 이어서 할 것)
 
+UI/UX PARITY PR(claude/ui-parity) 검토·머지 후:
+0. UI_PARITY.md '남은 차이' 항목: STUDIO class 모듈과 2.x CLASS 데이터 합치기, 2.x 화면 블록을 더 잘게(선생님 화면 섹션), 2.4~2.6 기능은 같은 방식(legacy 라우터 + 컴포넌트 복사)으로 이식.
+
 8단계 + 다듬기 + CLASS까지 완료. 남은 것:
 1. CLASS 더하기(필요하면): 미해결 문제 표시, 여러 기기 실시간 동기화(지금은 쪽 단위 저장·충돌 시 다시 불러옴), 펜 압력.
 2. 운영 준비(승인 후): S3 저장소, 배포 설정, 결제.
 
 ## 알려진 이슈·메모
 
+- 기존 AIMON 화면 확인: `cd api && ../.venv/bin/python -m studio.aimon.demo` → `/aimon/aimon-demo`(학생 010-1111-2222, 선생님 teacher@aimon.demo / password123).
 - 컨테이너에서 PostgreSQL은 `sudo service postgresql start`로 켜야 함.
 - `next start` 재시작 시 이전 프로세스가 3000번을 잡고 있으면 새 빌드 청크를 못 찾음 → 이전 next-server 종료 후 실행.
 - 운영 배포 설정 없음(승인 전 금지).

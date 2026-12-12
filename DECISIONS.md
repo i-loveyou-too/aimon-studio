@@ -79,3 +79,13 @@
 - 획 좌표는 쪽 크기 대비 0..1로 저장해 화면 크기·PDF 내보내기 모두 같은 그림. 쪽 단위 저장에 version 검사(다른 화면이 고쳤으면 409 → 다시 불러옴).
 - 판서본은 서버에서 pypdf + reportlab로 원본 PDF 쪽 위에 벡터로 합침(브라우저 렌더링에 의존하지 않음). 화면 렌더링은 pdf.js(브라우저).
 - 학생 공개는 채널 안 학생에게만 보이므로 되돌릴 수 있는 단계로 둠(공개 끄기). 학부모는 수업·판서·자료 모두 볼 수 없음(AIMON 2.2 규칙). CLASS에는 비공개 메모가 아예 없음, '오늘 배운 것'만 학생에게 보임.
+
+### D-022 · 2026-12-12 · 기존 AIMON 2.x 화면은 '참고해 다시 만들기'가 아니라 코드 그대로 이식, 데이터는 STUDIO records
+- 경림 지시(UI/UX PARITY): 기존 `frontend/app/v2`·`components/v2`·`components/class`·`lib/class`·`v2.css`를 그대로 가져온다. 다시 그린 화면은 기능·디자인이 미묘하게 달라지고 CLASS 필기 엔진의 개선(필압·팜 리젝션·도형 보정·제스처·자동 저장·전체 화면)을 잃는다.
+- 프런트: Next route group 두 개(`app/(studio)`, `app/(aimon)`), 각자 root layout·CSS. Tailwind는 aimon 쪽 파일에만 적용. 2.x 화면은 `NEXT_PUBLIC_API_URL=/api`로 같은 출처 프록시를 거쳐 STUDIO 세션 쿠키를 쓴다.
+- 백엔드: 2.x 라우터(`v2*.py`)를 `api/studio/aimon/legacy/`에 거의 그대로 두고, SQLAlchemy 모양의 호환 세션(`studio/aimon/orm.py`)이 테이블을 records(module `aimon`, kind = 테이블 이름)로 바꿔 준다. 학생은 STUDIO `students.student` 레코드 그 자체. 정수 id는 records/files의 `n`(0005). → RLS·이력·버전·되돌리기는 STUDIO 그대로, 2.x 업무 규칙은 한 줄도 다시 쓰지 않음.
+- 쓰기 요청 하나 = tool run `aimon.<엔드포인트>` 하나, undo = `aimon.restore`(건드린 레코드를 이전 버전으로, 새로 만든 것은 삭제). 실행 기록·되돌리기 화면에 그대로 나온다.
+- 권한: 2.x는 대부분을 네트워크 경계에 맡겼으므로 경로로 판정(`studio/aimon/deps.py`): `/v2/admin/*`·`/v2/class/*` 직원만, `/v2/students/{n}` 직원·연결된 학생·그 학부모, `/v2/parent/{채널}.{토큰}` 링크만 있으면. 판서 열람은 학생 세션만(학부모 제외 유지).
+- 로그인: 2.x 로그인 화면은 그대로. 학생 전화번호 로그인은 고른 채널(쿠키 `studio_ws`)에서 그 번호의 학생 프로필 → 연결된 STUDIO 계정으로 세션 발급(연결 안 된 프로필은 로그인 불가). 선생님 로그인 = STUDIO 이메일·비밀번호(직원 역할만).
+- 블록: 홈 화면을 섹션 컴포넌트로 나누고(`components/v2/home-blocks.tsx`, 2.x 홈은 그 조합으로 같은 화면) 같은 컴포넌트를 `/v2/embed/<블록>`으로 STUDIO 블록(`aimon.*`)에 넣는다. 기본 템플릿 'AIMON 기본'.
+- 남는 중복: STUDIO 자체 `class` 모듈(D-021)과 이식한 2.x CLASS가 따로 있다. 2.x CLASS가 기준이고, STUDIO `class` 모듈은 신규 기능으로 유지(삭제·축소 금지 원칙) — 데이터 합치기는 별도 작업.
